@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { validateCartInput } from "@/lib/commerce/cart-validation";
 import type { AccountType } from "@/lib/auth/types";
 import { mapOrder } from "@/lib/commerce/supabase";
 import { generateOrderNumber } from "@/lib/commerce/order-number";
@@ -50,8 +51,9 @@ export async function POST(request: NextRequest) {
   }
 
   const { cart, address, paymentMethod, promoCode } = body;
-  if (!Array.isArray(cart) || cart.length === 0) {
-    return NextResponse.json({ error: "Cart is empty." }, { status: 400 });
+  const cartError = validateCartInput(cart);
+  if (cartError || !Array.isArray(cart)) {
+    return NextResponse.json({ error: cartError ?? "Cart is empty." }, { status: 400 });
   }
   if (!address?.line1 || !address.fullName) {
     return NextResponse.json({ error: "Shipping address is required." }, { status: 400 });
