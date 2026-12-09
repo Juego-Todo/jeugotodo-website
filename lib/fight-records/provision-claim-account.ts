@@ -181,9 +181,8 @@ export async function assignRealEmailToFighterClaimAccount(
     email,
     password: temporaryPassword,
     email_confirm: true,
-    user_metadata: {
-      must_change_password: true,
-    },
+    app_metadata: { must_change_password: true },
+    user_metadata: { must_change_password: true },
   });
   if (authError) throw new Error(authError.message);
 

@@ -45,3 +45,24 @@ test("only known account types are accepted", () => {
     assert.equal(isAccountType(value), false);
   }
 });
+
+import { readMustChangePassword } from "../lib/auth/must-change-password.ts";
+
+test("forced password change reads app_metadata first", () => {
+  assert.equal(readMustChangePassword({ app_metadata: { must_change_password: true }, user_metadata: {} }), true);
+  // A user clearing their own user_metadata cannot clear the app_metadata flag.
+  assert.equal(
+    readMustChangePassword({
+      app_metadata: { must_change_password: true },
+      user_metadata: { must_change_password: false },
+    }),
+    true,
+  );
+  assert.equal(readMustChangePassword({ app_metadata: { must_change_password: false } }), false);
+});
+
+test("forced password change falls back to legacy user_metadata", () => {
+  assert.equal(readMustChangePassword({ app_metadata: {}, user_metadata: { must_change_password: true } }), true);
+  assert.equal(readMustChangePassword({ app_metadata: { provider: "email" } }), false);
+  assert.equal(readMustChangePassword(null), false);
+});

@@ -100,6 +100,7 @@ export async function adminCreateOrRepairMember(
         country: input.country?.trim() || "Philippines",
         must_change_password: mustChangePassword,
       },
+      app_metadata: { must_change_password: mustChangePassword },
     });
 
     if (error || !data.user) {
@@ -136,6 +137,7 @@ export async function adminCreateOrRepairMember(
       country: input.country?.trim() || "Philippines",
       must_change_password: mustChangePassword,
     },
+    app_metadata: { must_change_password: mustChangePassword },
   });
 
   if (updateAuthError) {
