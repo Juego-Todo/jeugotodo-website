@@ -37,12 +37,13 @@ export async function validatePromoCodeServer(code: string, userId: string | nul
   };
 }
 
-export async function redeemPromoCodeServer(code: string, userId: string, orderId?: string) {
+/** Returns true when a promo row was claimed, false when none matched (already used or not a stored code). */
+export async function redeemPromoCodeServer(code: string, userId: string, orderId?: string): Promise<boolean> {
   const service = createSupabaseServiceClient();
-  if (!service) return;
+  if (!service) return false;
 
   const normalized = code.trim().toUpperCase();
-  const { error } = await service
+  const { data, error } = await service
     .from("promo_codes")
     .update({
       redeemed: true,
@@ -51,22 +52,54 @@ export async function redeemPromoCodeServer(code: string, userId: string, orderI
       order_id: orderId ?? null,
     })
     .eq("code", normalized)
-    .eq("redeemed", false);
+    .eq("redeemed", false)
+    .select("code");
 
   if (error) throw new Error(error.message);
+  return (data?.length ?? 0) > 0;
 }
 
-export async function issueWelcomePromoCode(userId: string, code: string) {
-  const service = createSupabaseServiceClient();
-  if (!service) return;
+const WELCOME_CODE_PATTERN = /^JT10-[A-Z0-9]{8,20}$/;
 
-  await service.from("promo_codes").upsert(
-    {
-      code: code.toUpperCase(),
-      user_id: userId,
-      discount_percent: 10,
-      redeemed: false,
-    },
-    { onConflict: "code" },
-  );
+/**
+ * Issue the one-time welcome code for a user. Each user gets at most one
+ * welcome code ever; an existing code is returned instead of creating another,
+ * and redeemed codes are never reset.
+ */
+export async function issueWelcomePromoCode(
+  userId: string,
+  code: string,
+): Promise<{ code: string; redeemed: boolean } | null> {
+  const service = createSupabaseServiceClient();
+  if (!service) return null;
+
+  const normalized = code.trim().toUpperCase();
+  if (!WELCOME_CODE_PATTERN.test(normalized)) {
+    throw new Error("Invalid promo code format.");
+  }
+
+  const { data: existing, error: existingError } = await service
+    .from("promo_codes")
+    .select("code, redeemed")
+    .eq("user_id", userId)
+    .like("code", "JT10-%")
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (existingError) throw new Error(existingError.message);
+  if (existing) {
+    return { code: existing.code, redeemed: Boolean(existing.redeemed) };
+  }
+
+  // Plain insert: never overwrite (and so never un-redeem) an existing code.
+  const { error } = await service.from("promo_codes").insert({
+    code: normalized,
+    user_id: userId,
+    discount_percent: 10,
+    redeemed: false,
+  });
+  if (error) {
+    throw new Error(error.code === "23505" ? "Promo code is already in use." : error.message);
+  }
+  return { code: normalized, redeemed: false };
 }

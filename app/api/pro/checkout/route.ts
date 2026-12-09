@@ -8,6 +8,7 @@ import {
 } from "@/data/pro-membership";
 import type { OrderPayment } from "@/lib/commerce/types";
 import { generatePaymentReference } from "@/lib/commerce/pricing";
+import { generateOrderNumber } from "@/lib/commerce/order-number";
 import { requireAuthenticatedUser } from "@/lib/membership/auth";
 import {
   createPayMongoCheckoutSession,
@@ -63,44 +64,10 @@ export async function POST(request: NextRequest) {
   const userEmail = profile?.email ?? auth.user.email ?? "";
   const userName = profile?.full_name ?? userEmail;
   const orderId = randomUUID();
-  const orderNumber = `JT-PRO-${Date.now().toString(36).toUpperCase()}`;
+  const orderNumber = generateOrderNumber("JT-PRO");
   const now = new Date().toISOString();
   const siteUrl = getSiteUrl();
   const amountPhp = PRO_ANNUAL_PRICE_PHP;
-
-  let session;
-  try {
-    session = await createPayMongoCheckoutSession({
-      lineItems: [
-        {
-          name: PRO_PRODUCT_NAME,
-          amount: amountPhp * 100,
-          currency: "PHP",
-          quantity: 1,
-          description: PRO_PRODUCT_DESCRIPTION,
-        },
-      ],
-      paymentMethodTypes: DEFAULT_METHODS,
-      successUrl: `${siteUrl}/pro?paid=1&order=${orderId}`,
-      cancelUrl: `${siteUrl}/pro?cancelled=1&order=${orderId}`,
-      referenceNumber: orderNumber,
-      description: `${PRO_PRODUCT_NAME} annual membership`,
-      metadata: {
-        order_id: orderId,
-        order_number: orderNumber,
-        user_id: auth.user.id,
-        type: PRO_CHECKOUT_TYPE,
-      },
-      billing: {
-        name: userName,
-        email: userEmail,
-        phone: profile?.phone || undefined,
-      },
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unable to start PayMongo checkout.";
-    return NextResponse.json({ error: message }, { status: 502 });
-  }
 
   const payment: OrderPayment = {
     method: "gcash",
@@ -109,8 +76,6 @@ export async function POST(request: NextRequest) {
     amount: amountPhp,
     createdAt: now,
     provider: "paymongo",
-    paymongoCheckoutSessionId: session.id,
-    checkoutUrl: session.checkoutUrl,
   };
 
   const { error: insertError } = await service.from("orders").insert({
@@ -149,6 +114,59 @@ export async function POST(request: NextRequest) {
 
   if (insertError) {
     return NextResponse.json({ error: insertError.message }, { status: 500 });
+  }
+
+  let session;
+  try {
+    session = await createPayMongoCheckoutSession({
+      lineItems: [
+        {
+          name: PRO_PRODUCT_NAME,
+          amount: amountPhp * 100,
+          currency: "PHP",
+          quantity: 1,
+          description: PRO_PRODUCT_DESCRIPTION,
+        },
+      ],
+      paymentMethodTypes: DEFAULT_METHODS,
+      successUrl: `${siteUrl}/pro?paid=1&order=${orderId}`,
+      cancelUrl: `${siteUrl}/pro?cancelled=1&order=${orderId}`,
+      referenceNumber: orderNumber,
+      description: `${PRO_PRODUCT_NAME} annual membership`,
+      metadata: {
+        order_id: orderId,
+        order_number: orderNumber,
+        user_id: auth.user.id,
+        type: PRO_CHECKOUT_TYPE,
+      },
+      billing: {
+        name: userName,
+        email: userEmail,
+        phone: profile?.phone || undefined,
+      },
+    });
+  } catch (error) {
+    await service
+      .from("orders")
+      .update({ status: "cancelled", payment: { ...payment, status: "rejected" } })
+      .eq("id", orderId);
+    const message = error instanceof Error ? error.message : "Unable to start PayMongo checkout.";
+    return NextResponse.json({ error: message }, { status: 502 });
+  }
+
+  const { error: updateError } = await service
+    .from("orders")
+    .update({
+      payment: {
+        ...payment,
+        paymongoCheckoutSessionId: session.id,
+        checkoutUrl: session.checkoutUrl,
+      },
+    })
+    .eq("id", orderId);
+  if (updateError) {
+    // The webhook resolves the order by metadata.order_id, so payment still works.
+    console.error("pro checkout: failed to store PayMongo session on order", orderId, updateError.message);
   }
 
   await markProMembershipPending({ userId: auth.user.id, orderId });

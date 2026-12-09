@@ -336,9 +336,8 @@ create policy "orders_select_own_or_admin"
 on public.orders for select
 using (auth.uid() = user_id or public.is_admin());
 
-create policy "orders_insert_own"
-on public.orders for insert
-with check (auth.uid() = user_id);
+-- No client INSERT policy on orders: the server (service role) creates orders after
+-- re-pricing the cart. See migrations/20261209000000_orders_server_only_insert.sql.
 
 create policy "orders_update_admin"
 on public.orders for update

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAccountType } from "@/lib/auth/account-type";
 import { buildFullName, validateDateOfBirth } from "@/lib/auth/name";
 import { buildProfileUpsertFromAuthUser, buildProfileUpsertFromRegisterInput } from "@/lib/auth/profile-sync";
 import { withTimeout } from "@/lib/auth/timeout";
@@ -80,6 +81,9 @@ export async function POST(request: Request) {
           !body.accountType
         ) {
           return NextResponse.json({ error: "Incomplete registration profile." }, { status: 400 });
+        }
+        if (!isAccountType(body.accountType)) {
+          return NextResponse.json({ error: "Invalid account type." }, { status: 400 });
         }
 
         const registerPayload = buildProfileUpsertFromRegisterInput(

@@ -2,6 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { OrderPayment } from "@/lib/commerce/types";
 import { PRO_CHECKOUT_TYPE } from "@/data/pro-membership";
 import { verifyPayMongoWebhookSignature } from "@/lib/paymongo/client";
+import {
+  extractPaidAmount,
+  isWebhookTimestampFresh,
+  paidAmountMatchesOrder,
+} from "@/lib/paymongo/webhook";
 import { getPayMongoWebhookSecret } from "@/lib/paymongo/config";
 import { activateProMembership } from "@/lib/pro/service";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
@@ -15,7 +20,9 @@ type PayMongoWebhookEvent = {
         id?: string;
         attributes?: {
           metadata?: Record<string, string> | null;
-          payments?: { id?: string }[] | null;
+          amount?: number | null;
+          currency?: string | null;
+          payments?: { id?: string; attributes?: { amount?: number | null; currency?: string | null } }[] | null;
           payment_intent_id?: string | null;
           status?: string;
         };
@@ -27,7 +34,15 @@ type PayMongoWebhookEvent = {
 async function markOrderPaid(input: {
   orderId: string;
   paymongoPaymentId?: string;
-}): Promise<{ ok: boolean; error?: string; userId?: string; isProCheckout?: boolean }> {
+  /** Amount PayMongo reports as paid; null when the event does not carry it. */
+  paid: { amountCentavos: number; currency: string } | null;
+}): Promise<{
+  ok: boolean;
+  error?: string;
+  amountMismatch?: boolean;
+  userId?: string;
+  isProCheckout?: boolean;
+}> {
   const supabase = createSupabaseServiceClient();
   if (!supabase) {
     return { ok: false, error: "SUPABASE_SERVICE_ROLE_KEY is not configured." };
@@ -35,7 +50,7 @@ async function markOrderPaid(input: {
 
   const { data: orderRow, error: fetchError } = await supabase
     .from("orders")
-    .select("id, user_id, order_number, status, payment, items")
+    .select("id, user_id, order_number, status, payment, items, total")
     .eq("id", input.orderId)
     .maybeSingle();
 
@@ -47,6 +62,14 @@ async function markOrderPaid(input: {
   }
 
   const existingPayment = orderRow.payment as OrderPayment;
+
+  // Never mark an order paid for less than it costs.
+  if (input.paid && !paidAmountMatchesOrder(input.paid, Number(orderRow.total))) {
+    console.error(
+      `PayMongo amount mismatch for order ${input.orderId}: paid ${input.paid.amountCentavos} ${input.paid.currency}, expected ${Math.round(Number(orderRow.total) * 100)} PHP centavos.`,
+    );
+    return { ok: false, amountMismatch: true, error: "Paid amount does not match the order total." };
+  }
   const items = (orderRow.items as { productSlug?: string }[] | null) ?? [];
   const isProCheckout =
     items.some((item) => item.productSlug === "juegotodo-pro") ||
@@ -120,6 +143,9 @@ export async function POST(request: NextRequest) {
   if (!verifyPayMongoWebhookSignature(rawBody, signature)) {
     return NextResponse.json({ error: "Invalid webhook signature." }, { status: 401 });
   }
+  if (!isWebhookTimestampFresh(signature)) {
+    return NextResponse.json({ error: "Webhook timestamp outside the accepted window." }, { status: 400 });
+  }
 
   let event: PayMongoWebhookEvent;
   try {
@@ -144,9 +170,14 @@ export async function POST(request: NextRequest) {
         eventType === "payment.paid"
           ? resource?.id
           : resource?.attributes?.payments?.[0]?.id;
-      const result = await markOrderPaid({ orderId, paymongoPaymentId: paymentId });
+      const result = await markOrderPaid({
+        orderId,
+        paymongoPaymentId: paymentId,
+        paid: extractPaidAmount(eventType, resource),
+      });
       if (!result.ok) {
-        return NextResponse.json({ error: result.error }, { status: 500 });
+        // Amount mismatches are permanent: 4xx so PayMongo does not retry forever.
+        return NextResponse.json({ error: result.error }, { status: result.amountMismatch ? 422 : 500 });
       }
 
       // Metadata type is authoritative when present; order items are the fallback.

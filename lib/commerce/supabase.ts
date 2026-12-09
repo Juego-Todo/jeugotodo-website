@@ -267,6 +267,10 @@ export async function fetchOrderById(orderId: string): Promise<Order | undefined
   return data ? mapOrder(data) : undefined;
 }
 
+/**
+ * Places a manually verified order through the server, which re-prices the cart
+ * and writes the order. Browsers cannot insert into public.orders directly.
+ */
 export async function createSupabaseOrder(input: {
   userId: string;
   userEmail: string;
@@ -278,66 +282,27 @@ export async function createSupabaseOrder(input: {
   membershipTier: MembershipTier;
   promoCode?: string;
 }): Promise<Order> {
-  const totals = calculateLineItems(input.cart, {
-    accountType: input.accountType,
-    membershipTier: input.membershipTier,
-    promoCode: input.promoCode,
-    userId: input.userId,
-  });
-
-  if (totals.items.length === 0) {
+  if (input.cart.length === 0) {
     throw new Error("Cart is empty.");
   }
 
-  const now = new Date().toISOString();
-  const orderNumber = `JT-ORD-${Date.now().toString(36).toUpperCase()}`;
-  const payment: OrderPayment = {
-    method: input.paymentMethod,
-    status: "awaiting_verification",
-    referenceNumber: generatePaymentReference(input.paymentMethod),
-    amount: totals.total,
-    createdAt: now,
-  };
-
-  const supabase = createSupabaseBrowserClient();
-  const { data, error } = await supabase
-    .from("orders")
-    .insert({
-      order_number: orderNumber,
-      user_id: input.userId,
-      user_email: input.userEmail,
-      user_name: input.userName,
-      items: totals.items.map((item) => ({
-        productSlug: item.productSlug,
-        name: item.name,
-        category: item.category,
-        unitPrice: item.unitPrice,
-        quantity: item.quantity,
-        lineTotal: item.lineTotal,
-      })),
-      subtotal: totals.subtotal,
-      discount: totals.promoDiscount,
-      promo_code: totals.promoCode ?? null,
-      shipping: totals.shipping,
-      tax: totals.tax,
-      total: totals.total,
-      status: "pending",
-      payment,
-      shipping_address: input.shippingAddress,
-    })
-    .select("*")
-    .single();
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  await upsertNotification(input.userId, {
-    title: "Order Placed",
-    body: `Order ${payment.referenceNumber} is awaiting payment verification.`,
+  const response = await fetch("/api/checkout/manual", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      cart: input.cart,
+      address: input.shippingAddress,
+      paymentMethod: input.paymentMethod,
+      promoCode: input.promoCode,
+    }),
   });
 
-  return mapOrder(data);
+  const payload = (await response.json().catch(() => null)) as { order?: Order; error?: string } | null;
+  if (!response.ok || !payload?.order) {
+    throw new Error(payload?.error ?? "Unable to place order.");
+  }
+
+  return payload.order;
 }
 
 export async function approveSupabaseOrderPayment(orderId: string): Promise<Order> {

@@ -4,8 +4,20 @@ import { insertInquiry } from "@/lib/platform/inquiries-server";
 import { sendInquiryConfirmation } from "@/lib/platform/email";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createInquiryLocal } from "@/lib/platform/inquiries";
+import { createRateLimiter, getClientIp } from "@/lib/auth/rate-limit";
+
+/** Public form that sends email: 5 submissions per IP per 10 minutes (per instance). */
+const inquiryLimiter = createRateLimiter({ limit: 5, windowMs: 10 * 60 * 1000 });
 
 export async function POST(request: Request) {
+  const rate = inquiryLimiter.check(getClientIp(request.headers));
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "Too many inquiries. Please wait a few minutes and try again." },
+      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } },
+    );
+  }
+
   try {
     const body = (await request.json()) as InquiryInput;
     const errors = validateInquiry(body);

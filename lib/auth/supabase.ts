@@ -1,4 +1,5 @@
 import { adminFetch } from "@/lib/auth/admin-fetch";
+import { readMustChangePassword } from "@/lib/auth/must-change-password";
 import { buildFullName, validateDateOfBirth } from "@/lib/auth/name";
 import { resolveRoleForEmail } from "@/lib/auth/platform-owners";
 import { deriveUsernameSeed, normalizeUsername, validateUsername } from "@/lib/auth/username";
@@ -39,7 +40,7 @@ function buildProfileFromAuthUser(user: User, fallbackEmail = ""): UserProfile {
     city: typeof user.user_metadata?.city === "string" ? user.user_metadata.city : "",
     bio: "",
     assignedTags: [],
-    mustChangePassword: Boolean(user.user_metadata?.must_change_password),
+    mustChangePassword: readMustChangePassword(user),
     createdAt: user.created_at,
   };
 }
@@ -47,7 +48,7 @@ function buildProfileFromAuthUser(user: User, fallbackEmail = ""): UserProfile {
 function withMustChangePassword(profile: UserProfile, user: User): UserProfile {
   return {
     ...profile,
-    mustChangePassword: Boolean(user.user_metadata?.must_change_password),
+    mustChangePassword: readMustChangePassword(user),
   };
 }
 
@@ -466,16 +467,26 @@ export async function updateSupabasePassword(password: string) {
   }
 
   const supabase = createSupabaseBrowserClient();
-  const { error } = await supabase.auth.updateUser({
-    password,
-    data: {
-      must_change_password: false,
-    },
-  });
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
 
-  if (error) {
-    throw new Error(error.message);
+  // The server changes the password and clears the forced-change flag together.
+  const response = await fetch("/api/auth/change-password", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+    },
+    body: JSON.stringify({ password }),
+  });
+  const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+  if (!response.ok) {
+    throw new Error(payload?.error ?? "Unable to update password.");
   }
+
+  // Pick up the cleared flag in the local session.
+  await supabase.auth.refreshSession().catch(() => undefined);
 }
 
 export async function checkUsernameAvailabilitySupabase(username: string): Promise<boolean> {

@@ -12,12 +12,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Promo code is required." }, { status: 400 });
     }
 
-    await issueWelcomePromoCode(auth.user.id, body.code.trim());
-    return NextResponse.json({ ok: true });
+    const issued = await issueWelcomePromoCode(auth.user.id, body.code.trim());
+    return NextResponse.json({ ok: true, code: issued?.code ?? null, redeemed: issued?.redeemed ?? false });
   } catch (caught) {
     return NextResponse.json(
       { error: caught instanceof Error ? caught.message : "Unable to register promo code." },
-      { status: 500 },
+      { status: 400 },
     );
   }
 }

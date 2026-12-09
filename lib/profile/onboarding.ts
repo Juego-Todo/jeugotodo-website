@@ -108,7 +108,30 @@ function maybeIssueReward(userId: string, state: OnboardingState, photoDone: boo
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code: rewardCode }),
-  }).catch(() => undefined);
+  })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((payload: { code?: string | null; redeemed?: boolean } | null) => {
+      // The server allows one welcome code per account; adopt the one it has on record.
+      if (!payload?.code || payload.code === rewardCode) {
+        return;
+      }
+      const current = readState(userId);
+      writeState(userId, {
+        ...current,
+        rewardCode: payload.code,
+        rewardRedeemedAt: payload.redeemed ? current.rewardRedeemedAt ?? new Date().toISOString() : current.rewardRedeemedAt,
+      });
+      try {
+        if (payload.redeemed) {
+          window.localStorage.removeItem("juego-todo.checkout.welcome-promo");
+        } else {
+          window.localStorage.setItem("juego-todo.checkout.welcome-promo", payload.code);
+        }
+      } catch {
+        // Ignore storage failures.
+      }
+    })
+    .catch(() => undefined);
 
   try {
     window.localStorage.setItem("juego-todo.checkout.welcome-promo", rewardCode);

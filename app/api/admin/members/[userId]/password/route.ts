@@ -21,9 +21,8 @@ export async function POST(request: Request, context: RouteContext) {
 
   const { error } = await admin.serviceClient.auth.admin.updateUserById(userId, {
     password,
-    user_metadata: {
-      must_change_password: true,
-    },
+    app_metadata: { must_change_password: true },
+    user_metadata: { must_change_password: true },
   });
 
   if (error) {
