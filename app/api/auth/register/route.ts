@@ -6,6 +6,9 @@ import { withTimeout } from "@/lib/auth/timeout";
 import type { RegisterInput } from "@/lib/auth/types";
 import { validateUsername } from "@/lib/auth/username";
 import { legalPages } from "@/data/legal-pages";
+import { isAccountType } from "@/lib/auth/account-type";
+import { isPlatformOwnerEmail } from "@/lib/auth/platform-owners";
+import { createRateLimiter, getClientIp } from "@/lib/auth/rate-limit";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 
@@ -14,7 +17,18 @@ import { createSupabaseServiceClient } from "@/lib/supabase/service";
  * Creates the Auth user with email_confirm so signup works when
  * confirmation mail delivery is misconfigured.
  */
+/** 5 sign-up attempts per IP per 15 minutes (per server instance). */
+const registerLimiter = createRateLimiter({ limit: 5, windowMs: 15 * 60 * 1000 });
+
 export async function POST(request: Request) {
+  const rate = registerLimiter.check(getClientIp(request.headers));
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "Too many sign-up attempts. Please wait a few minutes and try again." },
+      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } },
+    );
+  }
+
   if (!isSupabaseConfigured()) {
     return NextResponse.json({ error: "Supabase is not configured." }, { status: 503 });
   }
@@ -53,11 +67,24 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!isAccountType(body.accountType)) {
+      return NextResponse.json({ error: "Invalid account type." }, { status: 400 });
+    }
+
     if (body.password.length < 8) {
       return NextResponse.json({ error: "Password must be at least 8 characters." }, { status: 400 });
     }
 
     const email = body.email.trim().toLowerCase();
+
+    // This route skips email confirmation, so it must never create an account for
+    // an address that is granted admin access by email. Owners are provisioned directly.
+    if (isPlatformOwnerEmail(email)) {
+      return NextResponse.json(
+        { error: "An account with this email already exists. Sign in or reset your password." },
+        { status: 409 },
+      );
+    }
     const username = validateUsername(body.username);
     const dateOfBirth = validateDateOfBirth(body.dateOfBirth);
     const fullName = buildFullName({
