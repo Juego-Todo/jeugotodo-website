@@ -1,11 +1,23 @@
 import { NextResponse } from "next/server";
 import { withTimeout } from "@/lib/auth/timeout";
+import { createRateLimiter, getClientIp } from "@/lib/auth/rate-limit";
 import { normalizeUsername, validateUsername } from "@/lib/auth/username";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
+/** 30 username checks per IP per minute (per server instance). */
+const usernameLimiter = createRateLimiter({ limit: 30, windowMs: 60 * 1000 });
+
 export async function GET(request: Request) {
+  const rate = usernameLimiter.check(getClientIp(request.headers));
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "Too many username checks. Please slow down." },
+      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } },
+    );
+  }
+
   if (!isSupabaseConfigured()) {
     return NextResponse.json({ error: "Supabase is not configured." }, { status: 503 });
   }

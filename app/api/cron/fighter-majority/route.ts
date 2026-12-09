@@ -21,7 +21,14 @@ function yearsBefore(isoDate: string, years: number) {
 
 function authorizeCron(request: Request) {
   const secret = process.env.CRON_SECRET;
-  if (!secret) return true;
+  if (!secret) {
+    // Fail closed in production; allow local development runs without a secret.
+    if (process.env.NODE_ENV === "production") {
+      console.error("CRON_SECRET is not set; refusing cron request.");
+      return false;
+    }
+    return true;
+  }
   const authorization = request.headers.get("authorization") ?? "";
   const header = request.headers.get("x-cron-secret") ?? "";
   return authorization === `Bearer ${secret}` || header === secret;

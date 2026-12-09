@@ -3,6 +3,7 @@ import { resolveRoleForEmail } from "@/lib/auth/platform-owners";
 import { deriveUsernameSeed, normalizeUsername, validateUsername } from "@/lib/auth/username";
 import type { RegisterInput, UserProfile } from "@/lib/auth/types";
 import { migrateAccountType } from "@/lib/auth/types";
+import { isAccountType } from "@/lib/auth/account-type";
 import { isAssignableUserTypeTag } from "@/lib/profile/account-tags";
 import type { ProfileRow } from "@/lib/supabase/types";
 import type { User } from "@supabase/supabase-js";
@@ -75,7 +76,8 @@ export function buildProfileUpsertFromAuthUser(user: User) {
     email,
     full_name: fullName,
     username,
-    account_type: typeof metadata.account_type === "string" ? metadata.account_type : "fan",
+    // user_metadata is user-editable: only accept known account types.
+    account_type: isAccountType(metadata.account_type) ? metadata.account_type : "fan",
     role: resolveRoleForEmail(email),
     gender: typeof metadata.gender === "string" ? metadata.gender : "",
     date_of_birth: typeof metadata.date_of_birth === "string" ? metadata.date_of_birth : "",
