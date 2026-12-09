@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { calculateLineItemsServer } from "@/lib/commerce/pricing-server";
 import { generatePaymentReference } from "@/lib/commerce/pricing";
+import { generateOrderNumber } from "@/lib/commerce/order-number";
 import { redeemPromoCodeServer } from "@/lib/platform/promo-server";
 import type { CartItem, MembershipTier, OrderPayment, PaymentMethod, ShippingAddress } from "@/lib/commerce/types";
 import type { AccountType } from "@/lib/auth/types";
@@ -13,6 +14,7 @@ import {
 import { getSiteUrl, isPayMongoConfigured } from "@/lib/paymongo/config";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServiceClient } from "@/lib/supabase/service";
 
 const PAYMENT_METHOD_MAP: Partial<Record<PaymentMethod, PayMongoPaymentMethodType[]>> = {
   gcash: ["gcash"],
@@ -61,9 +63,14 @@ export async function POST(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  // Orders are written only by the server (no client INSERT policy on public.orders).
+  const service = createSupabaseServiceClient();
 
   if (!user) {
     return NextResponse.json({ error: "You must be signed in to check out." }, { status: 401 });
+  }
+  if (!service) {
+    return NextResponse.json({ error: "Server payment processing is unavailable." }, { status: 503 });
   }
 
   const { data: profile } = await supabase
@@ -94,7 +101,7 @@ export async function POST(request: NextRequest) {
   }
 
   const orderId = randomUUID();
-  const orderNumber = `JT-ORD-${Date.now().toString(36).toUpperCase()}`;
+  const orderNumber = generateOrderNumber("JT-ORD");
   const now = new Date().toISOString();
   const siteUrl = getSiteUrl();
 
@@ -126,31 +133,6 @@ export async function POST(request: NextRequest) {
             : []),
         ];
 
-  let session;
-  try {
-    session = await createPayMongoCheckoutSession({
-      lineItems,
-      paymentMethodTypes: PAYMENT_METHOD_MAP[paymentMethod] ?? ["gcash"],
-      successUrl: `${siteUrl}/checkout/confirmation/${orderId}?paid=1`,
-      cancelUrl: `${siteUrl}/checkout/confirmation/${orderId}?cancelled=1`,
-      referenceNumber: orderNumber,
-      description: `Juego Todo order ${orderNumber}`,
-      metadata: {
-        order_id: orderId,
-        order_number: orderNumber,
-        user_id: user.id,
-      },
-      billing: {
-        name: userName,
-        email: userEmail,
-        phone: profile?.phone || address.phone || undefined,
-      },
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unable to start PayMongo checkout.";
-    return NextResponse.json({ error: message }, { status: 502 });
-  }
-
   const payment: OrderPayment = {
     method: paymentMethod,
     status: "pending",
@@ -158,11 +140,11 @@ export async function POST(request: NextRequest) {
     amount: totals.total,
     createdAt: now,
     provider: "paymongo",
-    paymongoCheckoutSessionId: session.id,
-    checkoutUrl: session.checkoutUrl,
   };
 
-  const { error: insertError } = await supabase.from("orders").insert({
+  // 1) Persist the pending order BEFORE creating the PayMongo session so a paid
+  //    session can never exist without an order for the webhook to resolve.
+  const { error: insertError } = await service.from("orders").insert({
     id: orderId,
     order_number: orderNumber,
     user_id: user.id,
@@ -191,15 +173,66 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: insertError.message }, { status: 500 });
   }
 
+  // 2) Redeem single-use promo codes before payment so a code cannot be reused.
   if (totals.promoCode) {
     try {
-      await redeemPromoCodeServer(totals.promoCode, user.id, orderId);
+      const redeemed = await redeemPromoCodeServer(totals.promoCode, user.id, orderId);
+      if (!redeemed && /^JT10-/.test(totals.promoCode)) {
+        await service.from("orders").delete().eq("id", orderId);
+        return NextResponse.json({ error: "Promo code already used." }, { status: 400 });
+      }
     } catch {
-      // Non-blocking — order already created
+      await service.from("orders").delete().eq("id", orderId);
+      return NextResponse.json({ error: "Unable to apply promo code. Please try again." }, { status: 500 });
     }
   }
 
-  await supabase.from("notifications").insert({
+  // 3) Create the PayMongo session; if that fails, cancel the order we just made.
+  let session;
+  try {
+    session = await createPayMongoCheckoutSession({
+      lineItems,
+      paymentMethodTypes: PAYMENT_METHOD_MAP[paymentMethod] ?? ["gcash"],
+      successUrl: `${siteUrl}/checkout/confirmation/${orderId}?paid=1`,
+      cancelUrl: `${siteUrl}/checkout/confirmation/${orderId}?cancelled=1`,
+      referenceNumber: orderNumber,
+      description: `Juego Todo order ${orderNumber}`,
+      metadata: {
+        order_id: orderId,
+        order_number: orderNumber,
+        user_id: user.id,
+      },
+      billing: {
+        name: userName,
+        email: userEmail,
+        phone: profile?.phone || address.phone || undefined,
+      },
+    });
+  } catch (error) {
+    await service
+      .from("orders")
+      .update({ status: "cancelled", payment: { ...payment, status: "rejected" } })
+      .eq("id", orderId);
+    const message = error instanceof Error ? error.message : "Unable to start PayMongo checkout.";
+    return NextResponse.json({ error: message }, { status: 502 });
+  }
+
+  const { error: updateError } = await service
+    .from("orders")
+    .update({
+      payment: {
+        ...payment,
+        paymongoCheckoutSessionId: session.id,
+        checkoutUrl: session.checkoutUrl,
+      },
+    })
+    .eq("id", orderId);
+  if (updateError) {
+    // The webhook resolves the order by metadata.order_id, so payment still works.
+    console.error("checkout: failed to store PayMongo session on order", orderId, updateError.message);
+  }
+
+  await service.from("notifications").insert({
     user_id: user.id,
     title: "Order Placed",
     body: `Order ${orderNumber} created — complete payment via PayMongo to confirm.`,

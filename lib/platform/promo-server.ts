@@ -37,12 +37,13 @@ export async function validatePromoCodeServer(code: string, userId: string | nul
   };
 }
 
-export async function redeemPromoCodeServer(code: string, userId: string, orderId?: string) {
+/** Returns true when a promo row was claimed, false when none matched (already used or not a stored code). */
+export async function redeemPromoCodeServer(code: string, userId: string, orderId?: string): Promise<boolean> {
   const service = createSupabaseServiceClient();
-  if (!service) return;
+  if (!service) return false;
 
   const normalized = code.trim().toUpperCase();
-  const { error } = await service
+  const { data, error } = await service
     .from("promo_codes")
     .update({
       redeemed: true,
@@ -51,9 +52,11 @@ export async function redeemPromoCodeServer(code: string, userId: string, orderI
       order_id: orderId ?? null,
     })
     .eq("code", normalized)
-    .eq("redeemed", false);
+    .eq("redeemed", false)
+    .select("code");
 
   if (error) throw new Error(error.message);
+  return (data?.length ?? 0) > 0;
 }
 
 export async function issueWelcomePromoCode(userId: string, code: string) {
