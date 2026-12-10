@@ -174,8 +174,9 @@ async function uniqueFighterSlug(
   let slug = baseSlug;
   let suffix = 2;
   while (suffix < 100) {
-    const { data } = await client.from("fighters").select("id, normalized_name").eq("slug", slug).maybeSingle();
-    if (!data || data.normalized_name === normalizedName) return slug;
+    // Only used for brand-new rows, so any existing row owns the slug.
+    const { data } = await client.from("fighters").select("id").eq("slug", slug).maybeSingle();
+    if (!data) return slug;
     slug = `${baseSlug.slice(0, 70)}-${suffix}`;
     suffix += 1;
   }
@@ -212,6 +213,18 @@ export async function applyRegistrationImport(input?: {
   for (const fighter of fighters) {
     try {
       const existingByName = await findExistingFighter(client, fighter.normalizedName, fighter.gym);
+      if (!existingByName) {
+        const { count } = await client
+          .from("fighters")
+          .select("id", { count: "exact", head: true })
+          .eq("normalized_name", fighter.normalizedName);
+        if ((count ?? 0) > 1) {
+          errors.push(
+            `${fighter.displayName}: ${count} fighters already share this name under other gyms; not imported. Merge or update them in the roster.`,
+          );
+          continue;
+        }
+      }
 
       let slug = existingByName?.slug || (await uniqueFighterSlug(client, fighter.displayName, fighter.normalizedName));
       let fighterId = existingByName?.id ?? "";
