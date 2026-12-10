@@ -11,6 +11,48 @@ export type FightRecordsClient = SupabaseClient<Database>;
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+/**
+ * After a fighter record is linked to a login, mark that account as a fighter
+ * everywhere else: the "fighter" tag (directory counts, dashboard) and the
+ * profile's fighter address (so license approval reuses the record's page).
+ * Best effort: the claim itself has already succeeded.
+ */
+export async function markProfileAsClaimedFighter(
+  client: FightRecordsClient,
+  userId: string,
+  fighterId: string,
+) {
+  try {
+    const [{ data: fighter }, { data: profile }] = await Promise.all([
+      client.from("fighters").select("slug").eq("id", fighterId).maybeSingle(),
+      client.from("profiles").select("assigned_tags, fighter_slug").eq("id", userId).maybeSingle(),
+    ]);
+    if (!profile) return;
+
+    const tags = Array.isArray(profile.assigned_tags) ? (profile.assigned_tags as string[]) : [];
+    const update: Database["public"]["Tables"]["profiles"]["Update"] = {};
+    if (!tags.includes("fighter")) update.assigned_tags = [...tags, "fighter"];
+
+    const slug = fighter?.slug?.trim();
+    if (slug && !profile.fighter_slug?.trim()) {
+      const { data: taken } = await client
+        .from("profiles")
+        .select("id")
+        .eq("fighter_slug", slug)
+        .neq("id", userId)
+        .maybeSingle();
+      if (!taken) update.fighter_slug = slug;
+    }
+
+    if (Object.keys(update).length > 0) {
+      const { error } = await client.from("profiles").update(update).eq("id", userId);
+      if (error) console.error("[claims] could not mark profile as fighter:", error.message);
+    }
+  } catch (caught) {
+    console.error("[claims] could not mark profile as fighter:", caught);
+  }
+}
+
 export function hashInviteToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
@@ -133,6 +175,8 @@ export async function approveFighterClaim(client: FightRecordsClient, claimId: s
     })
     .eq("fighter_id", claim.fighter_id)
     .eq("status", "pending");
+
+  await markProfileAsClaimedFighter(client, claim.user_id, claim.fighter_id);
 
   return { ok: true as const, fighterId: claim.fighter_id };
 }
@@ -488,6 +532,8 @@ export async function acceptFighterClaimInvite(
       invited_user_id: input.userId,
     })
     .eq("id", preview.inviteId);
+
+  await markProfileAsClaimedFighter(client, input.userId, input.fighterId);
 
   return {
     ok: true as const,
