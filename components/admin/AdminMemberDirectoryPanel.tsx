@@ -32,6 +32,9 @@ import { leadershipStaffAccounts } from "@/data/leadership-staff-accounts";
 import { userTypeTags } from "@/data/user-type-tags";
 import {
   fetchAdminMemberRecords,
+  isUnclaimedFighterRow,
+  mergeFighterRosterIntoUsers,
+  type DirectoryRosterRow,
   provisionLeadershipStaffMembers,
   type AdminMemberRecord,
 } from "@/lib/admin/member-directory";
@@ -132,6 +135,9 @@ function StatusPill({
 }
 
 function MembershipCell({ member }: { member: AdminMemberRecord }) {
+  if (isUnclaimedFighterRow(member)) {
+    return <StatusPill>No login</StatusPill>;
+  }
   if (memberHasUnlimitedPlan(member)) {
     return <StatusPill tone="accent">Unlimited</StatusPill>;
   }
@@ -375,12 +381,27 @@ const USER_TYPE_TONES: Record<UserType, string> = {
 
 function UserTypeCell({ member }: { member: AdminMemberRecord }) {
   const type = memberUserType(member);
+  const claim = member.fighterRecord?.status;
   return (
+    <span className="inline-flex flex-wrap items-center gap-1">
     <span
       className={`inline-flex whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[0.55rem] font-black uppercase tracking-[0.12em] ${USER_TYPE_TONES[type]}`}
       title={USER_TYPE_LABELS[type].full}
     >
       {USER_TYPE_LABELS[type].short}
+    </span>
+    {claim ? (
+      <span
+        className={`inline-flex whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[0.55rem] font-black uppercase tracking-[0.12em] ${
+          claim === "claimed"
+            ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
+            : "border-white/10 bg-white/[0.03] text-zinc-500"
+        }`}
+        title={claim === "claimed" ? "Owns their Latayanology fighter record" : "Fighter record with no login yet"}
+      >
+        {claim === "claimed" ? "Claimed" : "Unclaimed"}
+      </span>
+    ) : null}
     </span>
   );
 }
@@ -743,7 +764,34 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
     setConfirmMode(null);
   }
 
+  const [roster, setRoster] = useState<DirectoryRosterRow[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void adminFetch("/api/admin/fighter-claim-invites?view=roster")
+      .then(async (response) => {
+        if (!response.ok) return;
+        const payload = (await response.json().catch(() => null)) as { roster?: DirectoryRosterRow[] } | null;
+        if (!cancelled) setRoster(payload?.roster ?? []);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const allMembers = useMemo(() => mergeFighterRosterIntoUsers(members, roster), [members, roster]);
+  const unclaimedCount = allMembers.length - members.length;
+  const unclaimedWithEmail = useMemo(
+    () => allMembers.filter((member) => isUnclaimedFighterRow(member) && member.fighterRecord?.hasEmail).length,
+    [allMembers],
+  );
+
   function openDrawer(member: AdminMemberRecord) {
+    if (isUnclaimedFighterRow(member)) {
+      window.open(`/latayanology/fighters/${member.fighterRecord?.slug}`, "_blank", "noopener");
+      return;
+    }
     openProfile(member, "view");
   }
 
@@ -837,10 +885,10 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
   const filteredMembers = useMemo(
     () =>
       sortMembers(
-        filterMembers(members, { search: deferredSearch, filters, quickView }),
+        filterMembers(allMembers, { search: deferredSearch, filters, quickView }),
         sort,
       ),
-    [members, deferredSearch, filters, quickView, sort],
+    [allMembers, deferredSearch, filters, quickView, sort],
   );
 
   const chips = useMemo(() => activeFilterChips(filters), [filters]);
@@ -943,9 +991,9 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
     setMenuUserId(null);
   }
 
-  const typeCounts = countUserTypes(members);
+  const typeCounts = countUserTypes(allMembers);
   const quickViews: Array<{ id: QuickView; label: string; title: string; count: number }> = [
-    { id: "all", label: "All users", title: "Everyone with a login", count: members.length },
+    { id: "all", label: "All users", title: "Every account and fighter record", count: allMembers.length },
     ...USER_TYPE_ORDER.map((type) => ({
       id: type,
       label: USER_TYPE_LABELS[type].plural,
@@ -969,7 +1017,7 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
           {embedded ? <h2 className="font-display text-3xl uppercase leading-none text-white">Users</h2> : null}
           <p className="text-sm text-zinc-400">
             {loaded
-              ? `${members.length} with a login · ${typeCounts.admin + typeCounts.staff} team · ${typeCounts.member + typeCounts.fighter + typeCounts.official} members · ${typeCounts.fan} fans`
+              ? `${allMembers.length} users · ${members.length} with a login · ${unclaimedCount} unclaimed fighter records`
               : "Loading users…"}
           </p>
         </div>
@@ -1003,7 +1051,7 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
         </div>
       </div>
 
-      <FighterRecordsNotice />
+      <FighterRecordsNotice unclaimed={unclaimedCount} withEmail={unclaimedWithEmail} />
 
       <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="User types">
         {quickViews.map((view) => (
@@ -1309,7 +1357,7 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
         <div className="rounded-xl border border-white/10 bg-white/[0.02] p-2 sm:p-3">
           <div className="mb-1 px-1">
             <p className="text-sm text-zinc-500">
-              {filteredMembers.length} of {members.length} users
+              {filteredMembers.length} of {allMembers.length} users
             </p>
           </div>
 
@@ -1339,7 +1387,24 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
                       <MembershipCell member={member} />
                     </div>
                   </button>
-                  <RowActions
+                  {isUnclaimedFighterRow(member) ? (
+
+                    <Link
+
+                      className="inline-flex min-h-8 items-center rounded-lg border border-[#FF1010]/35 px-2.5 text-[0.6rem] font-semibold uppercase tracking-[0.12em] text-[#ff8080] transition hover:bg-[#FF1010]/10 hover:text-white"
+
+                      href="/profile?tab=latayanology"
+
+                      title={member.fighterRecord?.hasEmail ? "Email on file — send a claim invite" : "Add an email, then send a claim invite"}
+
+                    >
+
+                      Invite
+
+                    </Link>
+
+                  ) : (
+<RowActions
                     member={member}
                     mobile
                     onClose={() => setMenuUserId(null)}
@@ -1352,6 +1417,8 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
                     onView={() => openDrawer(member)}
                     open={menuUserId === member.userId}
                   />
+
+                  )}
                 </div>
               </article>
             ))}
@@ -1452,7 +1519,24 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
                     <td className="px-3 py-3 text-xs text-zinc-500">{member.memberSince}</td>
                     <td className="px-3 py-3 text-right" onClick={(event) => event.stopPropagation()}>
                       <div className="inline-flex justify-end">
-                        <RowActions
+                        {isUnclaimedFighterRow(member) ? (
+
+                          <Link
+
+                            className="inline-flex min-h-8 items-center rounded-lg border border-[#FF1010]/35 px-2.5 text-[0.6rem] font-semibold uppercase tracking-[0.12em] text-[#ff8080] transition hover:bg-[#FF1010]/10 hover:text-white"
+
+                            href="/profile?tab=latayanology"
+
+                            title={member.fighterRecord?.hasEmail ? "Email on file — send a claim invite" : "Add an email, then send a claim invite"}
+
+                          >
+
+                            Invite
+
+                          </Link>
+
+                        ) : (
+<RowActions
                           member={member}
                           mobile={false}
                           onClose={() => setMenuUserId(null)}
@@ -1467,6 +1551,8 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
                           onView={() => openDrawer(member)}
                           open={menuUserId === member.userId}
                         />
+
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -1511,48 +1597,15 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
   );
 }
 
-type FighterRecordSummary = { total: number; withoutLogin: number; withEmail: number };
-
-/**
- * Imported fighters only become members once they claim their record, so the
- * directory alone under-counts fighters. Show the record totals beside it.
- */
-function FighterRecordsNotice() {
-  const [summary, setSummary] = useState<FighterRecordSummary | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void adminFetch("/api/admin/fighter-claim-invites?view=roster")
-      .then(async (response) => {
-        if (!response.ok) return;
-        const payload = (await response.json().catch(() => null)) as {
-          roster?: Array<{ claimedByUser?: boolean; claimStatus?: string; email?: string }>;
-        } | null;
-        const roster = payload?.roster ?? [];
-        const withoutLogin = roster.filter((row) => !row.claimedByUser && row.claimStatus !== "claimed");
-        if (!cancelled) {
-          setSummary({
-            total: roster.length,
-            withoutLogin: withoutLogin.length,
-            withEmail: withoutLogin.filter((row) => Boolean(row.email)).length,
-          });
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  if (!summary || summary.withoutLogin === 0) return null;
+/** Unclaimed fighter records are listed with the users; this nudges staff to invite them. */
+function FighterRecordsNotice({ unclaimed, withEmail }: { unclaimed: number; withEmail: number }) {
+  if (unclaimed === 0) return null;
 
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-[0.8rem] text-zinc-300 sm:flex-row sm:items-center sm:justify-between">
       <p>
-        <span className="font-semibold text-white">{`${summary.withoutLogin} of ${summary.total} fighter records`}</span>
-        {` on Latayanology have no login yet, so they aren't listed here until they claim their profile${
-          summary.withEmail > 0 ? ` (${summary.withEmail} have an email ready for a claim invite)` : ""
-        }.`}
+        <span className="font-semibold text-white">{`${unclaimed} unclaimed fighter records`}</span>
+        {` are listed below until they log in${withEmail > 0 ? ` · ${withEmail} have an email ready for a claim invite` : ""}.`}
       </p>
       <Link
         className="shrink-0 text-xs font-semibold uppercase tracking-[0.12em] text-[#FF1010] hover:text-[#ff4a4a]"

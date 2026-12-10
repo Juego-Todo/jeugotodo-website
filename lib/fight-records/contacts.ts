@@ -61,13 +61,15 @@ export type FighterRosterRow = {
   inviteStatus: "not_invited" | "invited" | "expired" | "accepted" | "claimed";
   lastInvitedAt: string | null;
   lastInvitedEmail: string;
+  userId: string | null;
+  createdAt: string;
 };
 
 export async function listFighterRoster(client: SupabaseClient, q = ""): Promise<FighterRosterRow[]> {
   const db = client as AnyClient;
   let query = db
     .from("fighters_public")
-    .select("id, slug, display_name, nickname, gym, claim_status, is_minor, user_id")
+    .select("id, slug, display_name, nickname, gym, claim_status, is_minor, user_id, created_at")
     .order("display_name", { ascending: true })
     .limit(1000);
   const term = q.trim().replace(/[%,()]/g, " ");
@@ -85,6 +87,7 @@ export async function listFighterRoster(client: SupabaseClient, q = ""): Promise
     claim_status: string | null;
     is_minor: boolean | null;
     user_id: string | null;
+    created_at: string | null;
   }>;
   if (rows.length === 0) return [];
 
@@ -143,6 +146,8 @@ export async function listFighterRoster(client: SupabaseClient, q = ""): Promise
       inviteStatus,
       lastInvitedAt: invite?.created_at ?? null,
       lastInvitedEmail: invite?.invited_email ?? "",
+      userId: row.user_id ?? null,
+      createdAt: row.created_at ?? "",
     };
   });
 }
