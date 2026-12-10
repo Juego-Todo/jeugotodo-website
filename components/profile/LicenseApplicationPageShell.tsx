@@ -169,7 +169,7 @@ export function LicenseApplicationPageShell({ presetKey }: { presetKey: LicenseP
             <ProBadge label="PRO REQUIRED" variant="locked" />
             <h2 className="mt-3 text-lg font-semibold text-white">Pro membership required</h2>
             <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-              License applications are available to JuegoTodo Pro Members. JT1 Local Membership does not unlock role
+              License applications are available to Juego Todo Members. JT1 Local Membership does not unlock role
               licenses.
             </p>
             <Link

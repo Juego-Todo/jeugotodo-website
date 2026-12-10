@@ -716,10 +716,36 @@ const legacyShopProducts: ShopProduct[] = [
   },
 ];
 
+/**
+ * ₱20 product for testing the live checkout end to end (PayMongo → webhook →
+ * order marked paid). Digital, so no shipping. Remove once checkout is verified.
+ */
+export const checkoutTestProduct: ShopProduct = {
+  slug: "checkout-test",
+  name: "Checkout Test — ₱20",
+  category: "digital-products",
+  price: "₱20",
+  priceAmount: 20,
+  description: "Internal ₱20 item for testing the Juego Todo checkout. Nothing is shipped.",
+  summary: "Test item used to confirm online payments work. Buying it charges ₱20 and delivers nothing.",
+  features: ["Charges ₱20", "Digital — no shipping", "Used to verify PayMongo payments"],
+  specs: [
+    { label: "Price", value: "₱20" },
+    { label: "Delivery", value: "None (test item)" },
+  ],
+  competitionUse: "Checkout testing only.",
+  tone: "from-zinc-900 via-black to-zinc-950",
+  badge: "Test",
+  digital: true,
+  stock: 9999,
+  searchTags: ["test", "checkout"],
+};
+
 export const shopProducts: ShopProduct[] = [
   ...legacyShopProducts,
   ...merchandiseProducts,
   ...eventTicketProducts,
+  checkoutTestProduct,
 ];
 
 /** True when the product has a real photo (not a generated placeholder visual). */

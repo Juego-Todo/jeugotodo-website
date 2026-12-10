@@ -8,7 +8,7 @@ export function ProGate({
   entitled,
   loading = false,
   children,
-  title = "JuegoTodo Pro required",
+  title = "Juego Todo Membership required",
   description = "An active Pro membership unlocks the License Center and role credential applications.",
 }: {
   entitled: boolean;

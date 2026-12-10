@@ -79,8 +79,8 @@ export async function calculateLineItemsServer(
   if (promo?.ok) {
     const promoDiscount = Math.round(totals.subtotal * (promo.discountPercent / 100));
     const discountedSubtotal = Math.max(0, totals.subtotal - promoDiscount);
-    const shipping =
-      discountedSubtotal >= 5000 ? 0 : 150 + 50 * Math.max(0, totals.itemCount - 1);
+    const { computeShipping } = await import("@/lib/commerce/pricing");
+    const shipping = computeShipping(discountedSubtotal, totals.physicalItemCount);
     const tax = Math.round(discountedSubtotal * 0.12);
     return {
       ...totals,

@@ -62,7 +62,7 @@ function ProMembershipPanel({
     return (
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-6 sm:px-6">
         <p className="text-[0.62rem] font-semibold uppercase tracking-[0.16em] text-zinc-500">
-          JuegoTodo Pro
+          Juego Todo Membership
         </p>
         <p className="mt-3 text-sm text-zinc-400">Checking membership…</p>
       </section>
@@ -106,7 +106,7 @@ function ProMembershipPanel({
             </span>
           ) : null}
         </div>
-        <h2 className="font-display mt-4 text-2xl uppercase text-white sm:text-3xl">JuegoTodo Pro</h2>
+        <h2 className="font-display mt-4 text-2xl uppercase text-white sm:text-3xl">Juego Todo Membership</h2>
         <p className="mt-2 max-w-xl text-sm leading-relaxed text-zinc-400">
           {plan === "unlimited"
             ? "Unlimited team access keeps License Center applications unlocked."
@@ -130,12 +130,12 @@ function ProMembershipPanel({
   return (
     <section className="rounded-2xl border border-[#FFCF6A]/25 bg-gradient-to-br from-[#FFCF6A]/10 via-transparent to-transparent px-5 py-6 sm:px-6">
       <ProBadge label="PRO REQUIRED" variant="locked" />
-      <h2 className="font-display mt-4 text-2xl uppercase text-white sm:text-3xl">JuegoTodo Pro</h2>
+      <h2 className="font-display mt-4 text-2xl uppercase text-white sm:text-3xl">Juego Todo Membership</h2>
       <p className="mt-1 text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-[#FFCF6A]">
         One-year membership
       </p>
       <p className="mt-3 max-w-xl text-sm leading-relaxed text-zinc-400">
-        Upgrade to the one-year JuegoTodo Pro Membership to apply for role licenses and manage credentials in the
+        Upgrade to the one-year Juego Todo Membership to apply for role licenses and manage credentials in the
         License Center.
       </p>
       <ul className="mt-4 space-y-1.5 text-sm text-zinc-400">

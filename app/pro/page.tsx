@@ -4,11 +4,11 @@ import { ProMembershipLanding } from "@/components/pro/ProMembershipLanding";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "JuegoTodo Pro",
+  title: "Juego Todo Membership",
   description:
-    "Annual JuegoTodo Pro membership unlocking the License Center and role credential applications.",
+    "Annual Juego Todo Membership unlocking the License Center and role credential applications.",
   path: "/pro",
-  keywords: ["JuegoTodo Pro", "Pro membership", "license center", "credentials"],
+  keywords: ["Juego Todo Membership", "Pro membership", "license center", "credentials"],
 });
 
 export default function ProPage() {

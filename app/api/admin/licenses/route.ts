@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdminServiceClient } from "@/lib/auth/admin-route";
 import {
+  isFighterLicenseApplication,
   normalizeLicenseApplication,
   type LicenseApplication,
   type LicenseApplicationStatus,
@@ -13,6 +14,7 @@ import {
 import { ensureApprovedFighterSlug } from "@/lib/fighters/from-license";
 import { buildBaseFighterSlugFromLicense } from "@/lib/fighters/slug";
 import type { LicenseApplicationRow, Json } from "@/lib/supabase/types";
+import { activateProMembership } from "@/lib/pro/service";
 
 function mapLicenseApplication(row: LicenseApplicationRow): LicenseApplication {
   const payload = (row.payload ?? {}) as LicenseApplication;
@@ -199,12 +201,28 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
+    // A fighter license includes a free yearly Juego Todo Membership. Grant it
+    // only on the transition to approved, so re-saving never stacks extra years.
+    let membershipNote = "";
+    if (body.status === "approved" && current.status !== "approved" && isFighterLicenseApplication(updated)) {
+      const granted = await activateProMembership({
+        userId: current.userId,
+        provider: "fighter_license",
+        paymentStatus: "comped",
+        extendFromExisting: true,
+      });
+      membershipNote = granted.ok
+        ? " Your free yearly Juego Todo Membership is now active."
+        : "";
+      if (!granted.ok) console.error("[licenses] free membership grant failed:", granted.error);
+    }
+
     await auth.serviceClient.from("notifications").insert({
       user_id: current.userId,
       title: body.status === "approved" ? "License Approved" : "License Update",
       body:
         body.status === "approved"
-          ? "Your license application was approved."
+          ? `Your license application was approved.${membershipNote}`
           : body.status === "needs_info"
             ? body.reviewNotes || "Additional information is required for your license application."
             : body.reviewNotes || `Your license application status is now ${body.status}.`,

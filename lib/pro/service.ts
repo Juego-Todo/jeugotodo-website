@@ -68,7 +68,7 @@ export async function activateProMembership(input: {
 
   await supabase.from("notifications").insert({
     user_id: input.userId,
-    title: "JuegoTodo Pro Activated",
+    title: "Juego Todo Membership Activated",
     body: `Your Pro membership is active through ${expiresAt.toLocaleDateString("en-PH", {
       year: "numeric",
       month: "long",

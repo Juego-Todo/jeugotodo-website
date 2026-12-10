@@ -530,7 +530,7 @@ export function LicenseApplicationProfileSection({
         <p className="mt-1 text-xs leading-5 text-zinc-500 sm:text-sm">
           Tap a credential for requirements, pathway, cost, and progress.
           {proRequired
-            ? " Role licenses require JuegoTodo Pro; JT1 Local Membership stays open."
+            ? " Role licenses require Juego Todo Membership; JT1 Local Membership stays open."
             : ""}
         </p>
       </div>

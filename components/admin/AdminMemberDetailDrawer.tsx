@@ -381,7 +381,7 @@ export function AdminMemberDetailDrawer({
                         </>
                       ) : !member.proResolved ? (
                         <>
-                          <p className="text-sm font-semibold text-white">JuegoTodo Pro</p>
+                          <p className="text-sm font-semibold text-white">Juego Todo Membership</p>
                           <p className="mt-1 text-xs uppercase tracking-[0.12em] text-amber-200/90">
                             Unable to determine status
                           </p>
@@ -389,7 +389,7 @@ export function AdminMemberDetailDrawer({
                       ) : (
                         <>
                           <p className="text-sm font-semibold text-white">
-                            {member.proEntitled ? "JuegoTodo Pro" : "Free"}
+                            {member.proEntitled ? "Juego Todo Membership" : "Free"}
                           </p>
                           <p className="mt-1 text-xs uppercase tracking-[0.12em] text-zinc-400">
                             {proStatusCaption(member.proStatus, member.proEntitled)}
@@ -417,7 +417,7 @@ export function AdminMemberDetailDrawer({
                       ) : null}
                     </div>
                     <p className="text-xs text-zinc-500">
-                      Shop tier: {member.membershipTier} (separate from JuegoTodo Pro / Unlimited)
+                      Shop tier: {member.membershipTier} (separate from Juego Todo Membership / Unlimited)
                     </p>
                   </Section>
 
@@ -713,7 +713,7 @@ export function AdminMemberDetailDrawer({
                           {!member.proResolved
                             ? "Unknown"
                             : member.proEntitled
-                              ? "JuegoTodo Pro"
+                              ? "Juego Todo Membership"
                               : "Free"}
                         </p>
                         <p className="mt-1 text-sm capitalize text-zinc-400">
@@ -738,7 +738,7 @@ export function AdminMemberDetailDrawer({
                       </div>
                       <div className="rounded-xl border border-white/10 px-4 py-4">
                         <p className="text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-[#FFCF6A]">
-                          JuegoTodo Pro
+                          Juego Todo Membership
                         </p>
                         <p className="mt-2 text-sm leading-relaxed text-zinc-400">
                           Annual membership. Unlocks License Center access and Pro member benefits. Does not approve

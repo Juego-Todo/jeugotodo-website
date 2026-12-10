@@ -6,6 +6,7 @@ import { mapOrder } from "@/lib/commerce/supabase";
 import { generateOrderNumber } from "@/lib/commerce/order-number";
 import { generatePaymentReference } from "@/lib/commerce/pricing";
 import { calculateLineItemsServer } from "@/lib/commerce/pricing-server";
+import { userHasActiveProMembership } from "@/lib/pro/entitlement";
 import type {
   CartItem,
   MembershipTier,
@@ -76,6 +77,7 @@ export async function POST(request: NextRequest) {
   const totals = await calculateLineItemsServer(cart, {
     accountType,
     membershipTier,
+    juegoTodoMember: await userHasActiveProMembership(auth.user.id),
     promoCode,
     userId: auth.user.id,
   });

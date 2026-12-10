@@ -28,8 +28,8 @@ const processByProgram: Record<LicenseProgramPresetKey, Partial<LicenseProcessMe
   fighter_license: {
     detail: "Competition athlete",
     description:
-      "Submit your competition profile and medical clearance. After admin review, your fighter license and digital ID are issued.",
-    costLabel: "Est. ₱3,500 / year",
+      "₱1,499/year, subject to approval: medical examination clearance and a practical exam for evaluation. Includes 1 fight fee waived and a FREE yearly Juego Todo Membership. Succeeding fights cost a minimum of ₱500 fighter registration per event. No refunds if not approved.",
+    costLabel: "₱1,499 / year",
   },
   coach_license: {
     detail: "Team coaching",
@@ -52,14 +52,14 @@ const processByProgram: Record<LicenseProgramPresetKey, Partial<LicenseProcessMe
   referee_license: {
     detail: "Officiating",
     description:
-      "Submit officiating credentials and ruleset experience. Admin review confirms your referee license for sanctioned events.",
-    costLabel: "Est. ₱3,500 / year",
+      "Technical Official certification (₱4,000/year): written and practical exam, with 1 free retake allowed. Admin review confirms your referee license for sanctioned events.",
+    costLabel: "₱4,000 / year (Technical Official)",
   },
   judge_license: {
     detail: "Scoring officials",
     description:
-      "Submit judging credentials for JTGC approval. Once cleared, your judge license is issued for event scoring duties.",
-    costLabel: "Est. ₱3,500 / year",
+      "Technical Official certification (₱4,000/year): written and practical exam, with 1 free retake allowed. Once cleared, your judge license is issued for event scoring duties.",
+    costLabel: "₱4,000 / year (Technical Official)",
   },
   adviser_license: {
     detail: "Professional adviser",
