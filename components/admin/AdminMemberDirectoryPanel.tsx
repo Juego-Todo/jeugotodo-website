@@ -76,7 +76,7 @@ const ROLE_FILTER_OPTIONS: Array<{ value: RoleFilter; label: string }> = [
 const MEMBERSHIP_OPTIONS: Array<{ value: MembershipFilter; label: string }> = [
   { value: "all", label: "All" },
   { value: "unlimited", label: "Unlimited" },
-  { value: "pro", label: "Pro" },
+  { value: "pro", label: "Members" },
   { value: "free", label: "Free" },
   { value: "expired", label: "Expired" },
   { value: "pending", label: "Pending" },
@@ -319,7 +319,7 @@ function CompactSelect<T extends string>({
 }
 
 function downloadMembersCsv(rows: AdminMemberRecord[], filename: string) {
-  const header = ["First Name", "Last Name", "Username", "Email", "Account", "Role", "Plan", "City", "Joined", "Pro ID"];
+  const header = ["First Name", "Last Name", "Username", "Email", "Account", "Role", "Membership", "City", "Joined", "Member ID"];
   const lines = [
     header.join(","),
     ...rows.map((member) =>
@@ -936,7 +936,7 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
     { id: "team", label: "Team", count: stats.team },
     { id: "fans", label: "Fan Accounts", count: stats.fans },
     { id: "fighters", label: "Fighters", count: stats.fighters },
-    { id: "pro", label: "Pro Plan", count: proLoadError ? null : stats.pro },
+    { id: "pro", label: "JT Members", count: proLoadError ? null : stats.pro },
     { id: "unlimited", label: "Unlimited", count: stats.unlimited },
     { id: "licensed", label: "Licensed", count: stats.licensed },
   ];
@@ -1002,7 +1002,7 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
             { label: "Team", value: loaded ? stats.team : null, view: "team" as QuickView },
             { label: "Fan Accounts", value: loaded ? stats.fans : null, view: "fans" as QuickView },
             {
-              label: "Pro Plan",
+              label: "JT Members",
               value: !loaded || proLoadError ? null : stats.pro,
               view: "pro" as QuickView,
             },
@@ -1051,7 +1051,7 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
             <input
               className="w-full rounded-lg border border-transparent bg-transparent py-2 pl-9 pr-9 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-white/10"
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search members by name, email, username, city or Pro ID..."
+              placeholder="Search members by name, email, username, city or member ID..."
               ref={searchRef}
               spellCheck={false}
               value={search}

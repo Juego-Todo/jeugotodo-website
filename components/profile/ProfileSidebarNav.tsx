@@ -104,7 +104,7 @@ export function ProfileSidebarNav({
                     label={item.label}
                     tag={
                       item.id === "licenses" && !proLoading && !hasPro && !memberRecord.isAdmin
-                        ? "PRO"
+                        ? "MEMBERS"
                         : undefined
                     }
                   />

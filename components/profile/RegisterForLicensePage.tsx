@@ -76,7 +76,7 @@ function ProMembershipPanel({
           Membership status unavailable
         </p>
         <p className="mt-3 max-w-xl text-sm leading-relaxed text-zinc-400">
-          {error ?? "We couldn't verify your Pro Membership. License applications stay locked until status is confirmed."}
+          {error ?? "We couldn't verify your Juego Todo Membership. License applications stay locked until status is confirmed."}
         </p>
         <button
           className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-lg border border-amber-300/30 px-4 text-xs font-semibold uppercase tracking-[0.12em] text-amber-50 transition hover:bg-amber-500/10"
@@ -112,7 +112,7 @@ function ProMembershipPanel({
             ? "Unlimited team access keeps License Center applications unlocked."
             : cancelledUntilExpiry
               ? `Your membership is scheduled to end on ${expiresAt ?? "the expiry date"}. License applications remain available until then.`
-              : "Your Pro Membership unlocks access to JuegoTodo license applications."}
+              : "Your Juego Todo Membership unlocks access to JuegoTodo license applications."}
         </p>
         <p className="mt-4 text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-[#FFCF6A]">
           License applications unlocked
@@ -155,7 +155,7 @@ function ProMembershipPanel({
           <span className="text-[#FFCF6A]" aria-hidden>
             ✓
           </span>
-          Pro member License Center access
+          Member License Center access
         </li>
       </ul>
       <Link
@@ -447,7 +447,7 @@ export function RegisterForLicensePage() {
           </p>
           <h2 className="mt-1 text-xl font-semibold text-white">Choose a credential</h2>
           <p className="mt-2 max-w-2xl text-sm text-zinc-500">
-            Browse every JuegoTodo license. Free members can explore requirements; Pro members can apply.
+            Browse every JuegoTodo license. Free members can explore requirements; Juego Todo Members can apply.
           </p>
 
           <div className="mt-8 space-y-10">
