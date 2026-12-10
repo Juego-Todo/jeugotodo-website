@@ -27,11 +27,12 @@ export function AdminFightRecordsImportPanel() {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [registrationBusy, setRegistrationBusy] = useState(false);
+  const [registrationCsv, setRegistrationCsv] = useState<{ fileName: string; csv: string } | null>(null);
 
   const loadSaved = useCallback(() => {
     setLoaded(false);
     void Promise.all([
-      fetch("/api/admin/fight-records/import").then(async (response) => {
+      adminFetch("/api/admin/fight-records/import").then(async (response) => {
         const payload = (await response.json().catch(() => null)) as {
           error?: string;
           preview?: ImportPreview | null;
@@ -44,7 +45,8 @@ export function AdminFightRecordsImportPanel() {
           error?: string;
           preview?: RegistrationPreview | null;
         } | null;
-        if (!response.ok) throw new Error(payload?.error || "Unable to load registration roster.");
+        // No saved extract is normal once the data files are removed; the CSV upload still works.
+        if (!response.ok) return null;
         return payload?.preview ?? null;
       }),
     ])
@@ -59,13 +61,45 @@ export function AdminFightRecordsImportPanel() {
       .finally(() => setLoaded(true));
   }, []);
 
+  async function onRegistrationFile(file: File | null) {
+    setStatus("");
+    setError("");
+    if (!file) {
+      setRegistrationCsv(null);
+      loadSaved();
+      return;
+    }
+    if (!file.name.toLowerCase().endsWith(".csv")) {
+      setError("Upload the registration sheet as a CSV (File → Download → Comma-separated values).");
+      return;
+    }
+    const upload = { fileName: file.name, csv: await file.text() };
+    setRegistrationBusy(true);
+    const response = await adminFetch("/api/admin/fight-records/registration-import", {
+      method: "POST",
+      body: JSON.stringify({ action: "preview", ...upload }),
+    });
+    const payload = (await response.json().catch(() => null)) as {
+      error?: string;
+      preview?: RegistrationPreview;
+    } | null;
+    setRegistrationBusy(false);
+    if (!response.ok || !payload?.preview) {
+      setError(payload?.error || "Unable to read that CSV.");
+      return;
+    }
+    setRegistrationCsv(upload);
+    setRegistrationPreview(payload.preview);
+    setStatus(`Preview ready from ${file.name}. Check the names, then import.`);
+  }
+
   async function onApplyRegistration() {
     setRegistrationBusy(true);
     setStatus("");
     setError("");
     const response = await adminFetch("/api/admin/fight-records/registration-import", {
       method: "POST",
-      body: JSON.stringify({ action: "apply", createAccounts: true }),
+      body: JSON.stringify({ action: "apply", createAccounts: false, ...(registrationCsv ?? {}) }),
     });
     const payload = (await response.json().catch(() => null)) as {
       error?: string;
@@ -92,12 +126,31 @@ export function AdminFightRecordsImportPanel() {
   async function onUpload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const data = new FormData(form);
-    data.set("action", "preview");
+    const input = form.elements.namedItem("file") as HTMLInputElement | null;
+    const files = Array.from(input?.files ?? []);
+    if (files.length === 0) return;
     setBusy(true);
     setStatus("");
     setError("");
-    const response = await fetch("/api/admin/fight-records/import", { method: "POST", body: data });
+    let body: string;
+    try {
+      const csvFiles = files.filter((file) => file.name.toLowerCase().endsWith(".csv"));
+      if (csvFiles.length > 0) {
+        if (csvFiles.length !== files.length) throw new Error("Upload CSV files or one JSON file, not both.");
+        body = JSON.stringify({
+          action: "preview",
+          csvFiles: await Promise.all(csvFiles.map(async (file) => ({ fileName: file.name, csv: await file.text() }))),
+        });
+      } else {
+        if (files.length > 1) throw new Error("Upload a single JSON file.");
+        body = JSON.stringify({ action: "preview", preview: JSON.parse(await files[0].text()) as unknown });
+      }
+    } catch (caught) {
+      setBusy(false);
+      setError(caught instanceof Error ? caught.message : "Unable to read the file.");
+      return;
+    }
+    const response = await adminFetch("/api/admin/fight-records/import", { method: "POST", body });
     const payload = (await response.json().catch(() => null)) as { error?: string; preview?: ImportPreview } | null;
     setBusy(false);
     if (!response.ok || !payload?.preview) {
@@ -113,9 +166,8 @@ export function AdminFightRecordsImportPanel() {
     setBusy(true);
     setStatus("");
     setError("");
-    const response = await fetch("/api/admin/fight-records/import", {
+    const response = await adminFetch("/api/admin/fight-records/import", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "apply", preview }),
     });
     const payload = (await response.json().catch(() => null)) as { error?: string; fighters?: number; events?: number } | null;
@@ -132,9 +184,22 @@ export function AdminFightRecordsImportPanel() {
       <div className="rounded-[1.5rem] border border-white/10 bg-white/[0.02] p-4 sm:p-5">
         <h3 className="text-sm font-black uppercase tracking-[0.16em] text-white">JT fighter registration roster</h3>
         <p className="mt-2 text-sm leading-6 text-zinc-400">
-          Import the JTPH fighter registration sheet into Latayanology and create/tag website fighter accounts from
-          emails. This does not run automatically on deploy — click the button below once. Trial/test rows are skipped.
+          Upload the JTPH fighter registration Google Form as CSV (or use the saved extract), then import. Emails are
+          stored privately for the claim-invite roster; no logins are created and nothing is emailed until you press
+          &ldquo;Send claim email&rdquo; for a fighter in Fighter claims. Trial/test rows are skipped.
         </p>
+        <label className="mt-4 block">
+          <span className="mb-1.5 block text-[0.58rem] font-black uppercase tracking-[0.16em] text-zinc-500">
+            Registration CSV (optional)
+          </span>
+          <input
+            accept=".csv,text/csv"
+            className="block w-full text-sm text-zinc-300 file:mr-3 file:rounded-full file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-xs file:font-black file:uppercase file:tracking-[0.12em] file:text-white"
+            disabled={registrationBusy}
+            onChange={(event) => void onRegistrationFile(event.target.files?.[0] ?? null)}
+            type="file"
+          />
+        </label>
         {registrationPreview ? (
           <>
             <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
@@ -167,25 +232,27 @@ export function AdminFightRecordsImportPanel() {
               onClick={() => void onApplyRegistration()}
               type="button"
             >
-              {registrationBusy ? "Importing..." : "Import registration roster + accounts"}
+              {registrationBusy ? "Working..." : `Import ${registrationPreview.importable} fighters`}
             </button>
           </>
         ) : (
           <p className="mt-3 text-sm text-zinc-500">
-            No registration extract found at data/imports/jt-fighter-reg-extracted.json.
+            No saved registration extract. Upload the registration CSV above.
           </p>
         )}
       </div>
 
       <div className="rounded-[1.5rem] border border-white/10 bg-white/[0.02] p-4 sm:p-5">
-        <h3 className="text-sm font-black uppercase tracking-[0.16em] text-white">Fight card workbook</h3>
+        <h3 className="text-sm font-black uppercase tracking-[0.16em] text-white">Fight cards &amp; records</h3>
         <p className="mt-2 text-sm leading-6 text-zinc-400">
-          Load the saved preview or upload <span className="text-zinc-200">import-preview.json</span> / the exported
-          workbook JSON. Birth dates are imported with the file and are not listed in this review.
+          Upload one or more event tabs from the <span className="text-zinc-200">JT RECORD FOR LATAYANOLOGY</span> sheet
+          as CSV (keep the downloaded file names), or <span className="text-zinc-200">import-preview.json</span>. Only the
+          events you upload are imported; re-importing an event updates it. Birth dates are not listed in this review.
         </p>
         <form className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center" onSubmit={onUpload}>
           <input
-            accept="application/json,.json"
+            accept=".csv,text/csv,application/json,.json"
+            multiple
             className="block w-full text-sm text-zinc-300 file:mr-3 file:rounded-full file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-xs file:font-black file:uppercase file:tracking-[0.12em] file:text-white"
             name="file"
             required
@@ -223,7 +290,7 @@ export function AdminFightRecordsImportPanel() {
         </div>
       ) : !preview ? (
         <div className="rounded-[1.5rem] border border-white/10 px-5 py-10 text-center text-sm text-zinc-400">
-          No preview file yet. Run the import script or upload a JSON workbook.
+          No preview yet. Upload the event CSVs above.
         </div>
       ) : (
         <>

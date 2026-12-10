@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminFighterClaimsPanel } from "@/components/admin/AdminFighterClaimsPanel";
 import { AdminFightRecordsImportPanel } from "@/components/admin/AdminFightRecordsImportPanel";
+import { AdminFighterRosterPanel } from "@/components/admin/AdminFighterRosterPanel";
 import { AdminPortalHeader } from "@/components/admin/AdminPortalShell";
 import { fetchLicensedEnrichedFightersClient } from "@/lib/fighters/licensed";
 import type { EnrichedFighterProfile } from "@/lib/fighters/profile";
@@ -26,7 +27,7 @@ export function AdminLatayanologyPanel({ embedded = false }: { embedded?: boolea
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [section, setSection] = useState<"roster" | "import" | "claims">("roster");
+  const [section, setSection] = useState<"roster" | "import" | "invites" | "claims">("roster");
 
   const refresh = useCallback(() => {
     setLoaded(false);
@@ -120,7 +121,8 @@ export function AdminLatayanologyPanel({ embedded = false }: { embedded?: boolea
         {(
           [
             ["roster", "Licensed roster"],
-            ["import", "Fight card import"],
+            ["import", "Import fighters & records"],
+            ["invites", "Claim emails"],
             ["claims", "Claims"],
           ] as const
         ).map(([id, label]) => (
@@ -140,6 +142,7 @@ export function AdminLatayanologyPanel({ embedded = false }: { embedded?: boolea
       </div>
 
       {section === "import" ? <AdminFightRecordsImportPanel /> : null}
+      {section === "invites" ? <AdminFighterRosterPanel /> : null}
       {section === "claims" ? <AdminFighterClaimsPanel /> : null}
 
       {section === "roster" ? (

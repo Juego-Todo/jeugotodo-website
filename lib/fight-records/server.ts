@@ -9,6 +9,7 @@ import {
 } from "@/lib/fight-records/public";
 import { slugifyFighter } from "@/lib/fight-records/normalize";
 import type { ImportPreview } from "@/lib/fight-records/import-types";
+import { findExistingFighter } from "@/lib/fight-records/match-existing";
 
 function service() {
   if (!isSupabaseConfigured()) return null;
@@ -216,12 +217,11 @@ export async function applyImportPreview(preview: ImportPreview, batchId: string
       suffix += 1;
     }
 
-    const { data: existing } = await client
-      .from("fighters")
-      .select("id")
-      .eq("normalized_name", fighter.normalizedName)
-      .eq("gym", fighter.gym)
-      .maybeSingle();
+    // Same name at a different gym inside this file is flagged for review, so
+    // only fall back to a name-only match when the sheet itself is unambiguous.
+    const existing = await findExistingFighter(client, fighter.normalizedName, fighter.gym, {
+      allowNameOnly: candidate.ambiguousMatches.length === 0,
+    });
 
     if (existing) {
       fighterIdByKey.set(candidate.key, existing.id);
