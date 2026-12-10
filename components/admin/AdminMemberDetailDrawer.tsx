@@ -57,6 +57,97 @@ function Field({ label, value }: { label: string; value: string }) {
   );
 }
 
+type LinkedFighter = {
+  id: string;
+  slug: string;
+  displayName: string;
+  nickname: string;
+  gym: string;
+  weightClass: string;
+  wins: number;
+  losses: number;
+  draws: number;
+  bouts: number;
+};
+
+function LinkedFighterSection({ userId }: { userId: string }) {
+  const [state, setState] = useState<{ userId: string; fighters: LinkedFighter[] | null; error: string }>({
+    userId,
+    fighters: null,
+    error: "",
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    adminFetch(`/api/admin/fighter-claim-invites?view=linked&userId=${encodeURIComponent(userId)}`)
+      .then(async (response) => {
+        const payload = (await response.json().catch(() => ({}))) as { fighters?: LinkedFighter[]; error?: string };
+        if (cancelled) return;
+        if (!response.ok) {
+          setState({ userId, fighters: [], error: payload.error ?? "Unable to load fight record." });
+          return;
+        }
+        setState({ userId, fighters: payload.fighters ?? [], error: "" });
+      })
+      .catch(() => {
+        if (!cancelled) setState({ userId, fighters: [], error: "Unable to load fight record." });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  const loading = state.userId !== userId || state.fighters === null;
+
+  return (
+    <Section title="Fight record">
+      {loading ? (
+        <p className="text-sm text-zinc-500">Loading…</p>
+      ) : state.error ? (
+        <p className="text-sm text-red-300">{state.error}</p>
+      ) : state.fighters && state.fighters.length > 0 ? (
+        state.fighters.map((fighter) => (
+          <div className="rounded-xl border border-white/10 bg-black/30 p-4" key={fighter.id}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-white">{fighter.displayName}</p>
+                <p className="mt-0.5 truncate text-xs text-zinc-500">
+                  {[fighter.nickname && `“${fighter.nickname}”`, fighter.gym, fighter.weightClass]
+                    .filter(Boolean)
+                    .join(" · ") || "No details yet"}
+                </p>
+              </div>
+              <p className="font-display shrink-0 text-2xl leading-none text-white" title="Wins–Losses–Draws">
+                {fighter.wins}-{fighter.losses}-{fighter.draws}
+              </p>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-3 text-xs">
+              <span className="text-zinc-500">
+                {fighter.bouts} {fighter.bouts === 1 ? "bout" : "bouts"} on file
+              </span>
+              <Link
+                className="font-semibold uppercase tracking-[0.12em] text-[#FF1010] transition hover:text-white"
+                href={`/latayanology/fighters/${fighter.slug}`}
+                target="_blank"
+              >
+                Public page →
+              </Link>
+            </div>
+          </div>
+        ))
+      ) : (
+        <p className="text-sm text-zinc-500">
+          No fighter record linked to this login. Fighters join their record by accepting a claim invite from{" "}
+          <Link className="text-[#FF1010] hover:text-white" href="/profile?tab=latayanology">
+            Latayanology → Roster
+          </Link>
+          .
+        </p>
+      )}
+    </Section>
+  );
+}
+
 function FormSection({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return (
     <section className="space-y-4">
@@ -366,6 +457,8 @@ export function AdminMemberDetailDrawer({
                       <MemberBadge {...access} />
                     </div>
                   </Section>
+
+                  <LinkedFighterSection userId={member.userId} />
 
                   <Section title="Membership">
                     <div className="rounded-xl border border-white/10 bg-black/30 p-4">
