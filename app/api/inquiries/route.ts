@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { validateInquiry, type InquiryInput } from "@/lib/platform/inquiries";
+import { normalizeInquiryInput, validateInquiry } from "@/lib/platform/inquiries";
 import { insertInquiry } from "@/lib/platform/inquiries-server";
 import { sendInquiryConfirmation } from "@/lib/platform/email";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as InquiryInput;
+    const body = normalizeInquiryInput(await request.json().catch(() => null));
     const errors = validateInquiry(body);
     if (errors.length > 0) {
       return NextResponse.json({ error: errors.join(" ") }, { status: 400 });

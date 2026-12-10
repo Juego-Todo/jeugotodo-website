@@ -11,13 +11,44 @@ export type InquiryInput = {
   metadata?: Record<string, unknown>;
 };
 
+const INQUIRY_TYPES: InquiryType[] = ["partnership", "contact", "seminar"];
+
+function asText(value: unknown, max: number) {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+/** Coerce an untrusted request body into a well-typed inquiry. */
+export function normalizeInquiryInput(raw: unknown): InquiryInput {
+  const body = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const inquiryType = INQUIRY_TYPES.includes(body.inquiryType as InquiryType)
+    ? (body.inquiryType as InquiryType)
+    : "contact";
+  const metadata =
+    body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata)
+      ? (body.metadata as Record<string, unknown>)
+      : undefined;
+  return {
+    inquiryType,
+    fullName: asText(body.fullName, 200),
+    email: asText(body.email, 320),
+    phone: asText(body.phone, 60),
+    organization: asText(body.organization, 200),
+    subject: asText(body.subject, 300),
+    message: asText(body.message, 5000),
+    metadata,
+  };
+}
+
 export function validateInquiry(input: InquiryInput) {
   const errors: string[] = [];
-  if (!input.fullName.trim()) errors.push("Full name is required.");
-  if (!input.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) {
+  const fullName = input.fullName?.trim() ?? "";
+  const email = input.email?.trim() ?? "";
+  const message = input.message?.trim() ?? "";
+  if (!fullName) errors.push("Full name is required.");
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     errors.push("A valid email is required.");
   }
-  if (!input.message.trim() || input.message.trim().length < 10) {
+  if (message.length < 10) {
     errors.push("Message must be at least 10 characters.");
   }
   return errors;
