@@ -7,6 +7,11 @@ import {
   searchClaimInviteFighters,
 } from "@/lib/fight-records/claims";
 import { isPlaceholderFighterEmail } from "@/lib/fight-records/provision-claim-account";
+import {
+  listFighterRoster,
+  normalizeContactEmail,
+  upsertFighterContactEmail,
+} from "@/lib/fight-records/contacts";
 import { sendFighterClaimInviteEmail } from "@/lib/platform/email";
 import { absoluteUrl } from "@/lib/seo/config";
 
@@ -45,6 +50,14 @@ async function sendInviteEmail(invite: {
   });
 }
 
+function deliveryNote(delivery: string) {
+  if (delivery === "outbox") {
+    return " Note: email sending is not set up (no RESEND_API_KEY), so the email is queued in email_outbox and has NOT been delivered yet.";
+  }
+  if (delivery === "console") return " Note: email could not be queued (database unavailable).";
+  return "";
+}
+
 export async function GET(request: Request) {
   const admin = await requireAdminServiceClient(request);
   if ("response" in admin) return admin.response;
@@ -53,6 +66,11 @@ export async function GET(request: Request) {
   const view = url.searchParams.get("view") ?? "invites";
 
   try {
+    if (view === "roster") {
+      const roster = await listFighterRoster(admin.serviceClient, url.searchParams.get("q") ?? "");
+      return NextResponse.json({ roster });
+    }
+
     if (view === "fighters") {
       const q = url.searchParams.get("q") ?? "";
       const fighters = await searchClaimInviteFighters(admin.serviceClient, q);
@@ -83,6 +101,15 @@ export async function POST(request: Request) {
   const action = body?.action?.trim() || "create";
 
   try {
+    if (action === "save_email") {
+      const fighterId = body?.fighterId?.trim() ?? "";
+      const email = normalizeContactEmail(body?.email ?? "");
+      if (!fighterId) return NextResponse.json({ error: "Fighter id is required." }, { status: 400 });
+      if (!email) return NextResponse.json({ error: "Enter a valid email." }, { status: 400 });
+      await upsertFighterContactEmail(admin.serviceClient, fighterId, email, "admin");
+      return NextResponse.json({ email, message: `Saved ${email}.` });
+    }
+
     if (action === "assign_email") {
       const inviteId = body?.inviteId?.trim() ?? "";
       const email = body?.email?.trim() ?? "";
@@ -106,7 +133,7 @@ export async function POST(request: Request) {
         fighterName: invite.fighterName,
         isMinor: invite.isMinor,
         delivery: delivery.delivery,
-        message: `Updated ${invite.fighterName} to ${invite.invitedEmail} and emailed login + claim link.`,
+        message: `Updated ${invite.fighterName} to ${invite.invitedEmail} and emailed login + claim link.${deliveryNote(delivery.delivery)}`,
       });
     }
 
@@ -116,12 +143,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Fighter id is required." }, { status: 400 });
     }
 
+    const contactEmail = normalizeContactEmail(email);
+    if (email && !contactEmail) {
+      return NextResponse.json({ error: "Enter a valid email." }, { status: 400 });
+    }
+
     const invite = await createFighterClaimInvite(
       admin.serviceClient,
       fighterId,
       admin.user.id,
-      email || null,
+      contactEmail || null,
     );
+    if (contactEmail) {
+      // Remember the address the admin actually sent to, so the roster shows it next time.
+      await upsertFighterContactEmail(admin.serviceClient, fighterId, contactEmail, "admin").catch(() => false);
+    }
     const delivery = await sendInviteEmail(invite);
 
     return NextResponse.json({
@@ -134,7 +170,8 @@ export async function POST(request: Request) {
       fighterName: invite.fighterName,
       isMinor: invite.isMinor,
       delivery: delivery.delivery,
-      message: invite.isPlaceholder
+      message: `${
+        invite.isPlaceholder
         ? `Created placeholder account for ${invite.fighterName}. Add their real email later to send the claim invite.`
         : invite.accountCreated
           ? invite.isMinor
@@ -142,7 +179,8 @@ export async function POST(request: Request) {
             : `Created fighter account for ${invite.invitedEmail} and emailed login + temporary password + claim link.`
           : invite.isMinor
             ? `Invite emailed to existing account ${invite.invitedEmail}. Guardian proof is still required after sign-in.`
-            : `Invite emailed to existing account ${invite.invitedEmail}. They can sign in and accept in one click.`,
+            : `Invite emailed to existing account ${invite.invitedEmail}. They can sign in and accept in one click.`
+      }${invite.isPlaceholder ? "" : deliveryNote(delivery.delivery)}`,
     });
   } catch (error) {
     return NextResponse.json(

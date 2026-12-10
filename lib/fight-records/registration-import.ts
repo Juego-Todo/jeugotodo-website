@@ -12,34 +12,11 @@ import {
   titleCaseName,
 } from "@/lib/fight-records/normalize";
 import { provisionFighterClaimAccount } from "@/lib/fight-records/provision-claim-account";
+import { findExistingFighter } from "@/lib/fight-records/match-existing";
+import { upsertFighterContactEmail } from "@/lib/fight-records/contacts";
+import type { RegistrationFighterRow } from "@/lib/fight-records/registration-csv";
 
-export type RegistrationFighterRow = {
-  email?: string;
-  legalName?: string;
-  firstName?: string;
-  middleName?: string;
-  lastName?: string;
-  displayName?: string;
-  alias?: string;
-  dateOfBirth?: string;
-  age?: string;
-  gender?: string;
-  address?: string;
-  nationality?: string;
-  contactNumber?: string;
-  facebook?: string;
-  weightClass?: string;
-  walkingWeight?: string;
-  height?: string;
-  fightExperience?: string;
-  record?: string;
-  gym?: string;
-  coach?: string;
-  stance?: string;
-  martialArtsSystem?: string;
-  active?: string;
-  timestamp?: string;
-};
+export type { RegistrationFighterRow };
 
 export type RegistrationImportFile = {
   source?: string;
@@ -158,8 +135,19 @@ export function prepareRegistrationFighters(rows: RegistrationFighterRow[]) {
   return prepared;
 }
 
-export async function previewRegistrationImport(filePath?: string) {
-  const file = loadRegistrationImportFile(filePath);
+function resolveRegistrationFile(input?: { filePath?: string; rows?: RegistrationFighterRow[]; source?: string }) {
+  if (input?.rows) {
+    return { source: input.source || "uploaded CSV", fighters: input.rows } satisfies RegistrationImportFile;
+  }
+  return loadRegistrationImportFile(input?.filePath);
+}
+
+export async function previewRegistrationImport(input?: {
+  filePath?: string;
+  rows?: RegistrationFighterRow[];
+  source?: string;
+}) {
+  const file = resolveRegistrationFile(input);
   const fighters = prepareRegistrationFighters(file.fighters);
   return {
     source: file.source || "jt-fighter-reg-extracted.json",
@@ -196,6 +184,8 @@ async function uniqueFighterSlug(
 
 export async function applyRegistrationImport(input?: {
   filePath?: string;
+  rows?: RegistrationFighterRow[];
+  source?: string;
   createAccounts?: boolean;
 }) {
   if (!isSupabaseConfigured()) {
@@ -206,23 +196,22 @@ export async function applyRegistrationImport(input?: {
     throw new Error("Supabase service role is required.");
   }
 
-  const createAccounts = input?.createAccounts !== false;
-  const fighters = prepareRegistrationFighters(loadRegistrationImportFile(input?.filePath).fighters);
+  // Accounts are only created when explicitly requested; the normal flow is
+  // import → admin sends each fighter a claim email from the roster.
+  const createAccounts = input?.createAccounts === true;
+  const file = resolveRegistrationFile(input);
+  const fighters = prepareRegistrationFighters(file.fighters);
 
   let created = 0;
   let updated = 0;
   let accountsCreated = 0;
   let accountsExisting = 0;
+  let contactsSaved = 0;
   const errors: string[] = [];
 
   for (const fighter of fighters) {
     try {
-      const { data: existingByName } = await client
-        .from("fighters")
-        .select("id, slug")
-        .eq("normalized_name", fighter.normalizedName)
-        .eq("gym", fighter.gym)
-        .maybeSingle();
+      const existingByName = await findExistingFighter(client, fighter.normalizedName, fighter.gym);
 
       let slug = existingByName?.slug || (await uniqueFighterSlug(client, fighter.displayName, fighter.normalizedName));
       let fighterId = existingByName?.id ?? "";
@@ -262,6 +251,11 @@ export async function applyRegistrationImport(input?: {
         created += 1;
       }
 
+      if (fighter.email && fighterId) {
+        await upsertFighterContactEmail(client, fighterId, fighter.email, `registration:${file.source || "import"}`);
+        contactsSaved += 1;
+      }
+
       if (createAccounts && fighter.email) {
         const provision = await provisionFighterClaimAccount(client, {
           email: fighter.email,
@@ -285,7 +279,6 @@ export async function applyRegistrationImport(input?: {
         }
       }
 
-      void fighterId;
     } catch (caught) {
       errors.push(
         `${fighter.displayName}${fighter.email ? ` <${fighter.email}>` : ""}: ${
@@ -301,6 +294,7 @@ export async function applyRegistrationImport(input?: {
     updated,
     accountsCreated,
     accountsExisting,
+    contactsSaved,
     errors: errors.slice(0, 30),
     errorCount: errors.length,
   };

@@ -21,7 +21,7 @@ import {
 
 type RawWorkbook = Record<string, unknown[][]>;
 
-const EVENT_SHEETS: Array<{
+export const EVENT_SHEETS: Array<{
   fightCard: string;
   fighters: string;
   series: string;
@@ -483,15 +483,21 @@ export function parseWorkbook(raw: RawWorkbook): ImportPreview {
 
   for (const meta of EVENT_SHEETS) {
     const cardRows = raw[meta.fightCard];
-    if (!cardRows) {
-      throw new Error(`Missing fight-card sheet: ${meta.fightCard}`);
-    }
+    // Partial uploads (e.g. one event's CSV) are fine: only the events present
+    // are imported, and events already in the database are left untouched.
+    if (!cardRows) continue;
     events.push(parseFightCardSheet(meta.fightCard, cardRows, meta));
 
     const summaryRows = raw[meta.fighters];
     if (summaryRows) {
       summaries.push(...parseSummarySheet(meta.sourceKey, summaryRows));
     }
+  }
+
+  if (events.length === 0) {
+    throw new Error(
+      `No fight-card sheet found. Expected one of: ${EVENT_SHEETS.map((meta) => meta.fightCard.trim()).join(", ")}.`,
+    );
   }
 
   const fighters = mergeFighters(events);
