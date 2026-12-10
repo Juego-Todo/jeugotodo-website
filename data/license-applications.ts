@@ -474,11 +474,12 @@ export function buildLicenseAddress(input: Pick<LicenseApplicationInput, "addres
 }
 
 export function getLicenseFightTeam(application: Pick<LicenseApplication, "backgroundAnswers" | "fightTeam">) {
+  const answers = application.backgroundAnswers ?? {};
   return (
-    application.backgroundAnswers.fightTeam ||
-    application.backgroundAnswers.clubName ||
-    application.backgroundAnswers.affiliatedGym ||
-    application.backgroundAnswers.affiliation ||
+    answers.fightTeam ||
+    answers.clubName ||
+    answers.affiliatedGym ||
+    answers.affiliation ||
     application.fightTeam ||
     ""
   );
