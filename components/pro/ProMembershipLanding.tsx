@@ -10,6 +10,8 @@ import { ProBadge } from "@/components/pro/ProBadge";
 import {
   PRO_ANNUAL_PRICE_PHP,
   PRO_BENEFITS,
+  JT_PARTNER_TYPES,
+  JT_PROGRAMS,
   PRO_DURATION_MONTHS,
   PRO_PRODUCT_NAME,
 } from "@/data/pro-membership";
@@ -123,8 +125,8 @@ export function ProMembershipLanding() {
               {PRO_PRODUCT_NAME}
             </h1>
             <p className="mt-4 max-w-xl text-sm leading-relaxed text-zinc-400 sm:text-base">
-              Unlock the License Center and apply for fighter, coach, official, and council credentials.
-              Separate from JT1 Local Membership.
+              ₱1,999 a year: 10% off the shop, free entry to selected events, 20% off food, Victory member
+              discounts, refresher course invites, and License Center access.
             </p>
 
             <div className="mt-8 flex flex-wrap items-end gap-4">
@@ -136,7 +138,7 @@ export function ProMembershipLanding() {
 
             {paid ? (
               <p className="mt-4 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-200">
-                Payment received. Activating your Pro membership…
+                Payment received. Activating your Juego Todo Membership…
               </p>
             ) : null}
             {cancelled ? (
@@ -165,7 +167,7 @@ export function ProMembershipLanding() {
                   onClick={() => void startCheckout()}
                   className="inline-flex min-h-12 items-center justify-center rounded-full bg-[#FF1010] px-7 text-xs font-black uppercase tracking-[0.16em] text-white transition hover:bg-[#ff2a2a] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {checkoutLoading ? "Starting checkout…" : "Become a Pro Member"}
+                  {checkoutLoading ? "Starting checkout…" : "Become a Member"}
                 </button>
               )}
               <Link
@@ -194,7 +196,7 @@ export function ProMembershipLanding() {
 
         <MotionSection className="mt-12">
           <p className="text-[0.62rem] font-black uppercase tracking-[0.2em] text-[#FF1010]">Benefits</p>
-          <h2 className="font-display mt-2 text-3xl uppercase text-white sm:text-4xl">What Pro unlocks</h2>
+          <h2 className="font-display mt-2 text-3xl uppercase text-white sm:text-4xl">Member benefits</h2>
           <div className="mt-6 grid gap-4 sm:grid-cols-3">
             {PRO_BENEFITS.map((benefit) => (
               <article
@@ -222,13 +224,14 @@ export function ProMembershipLanding() {
                   Separate from JT1 Local Membership
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-                  JT1 Local Membership is your member ID card via the Membership Portal. JuegoTodo Pro is the
-                  annual entitlement that unlocks role license applications. Pro never auto-approves a license.
+                  JT1 Local Membership is your member ID card via the Membership Portal. Juego Todo Membership is the
+                  annual membership with member perks that also unlocks role license applications. It never
+                  auto-approves a license.
                 </p>
                 <ul className="mt-4 space-y-2 text-sm text-zinc-400">
                   <li className="flex gap-2">
                     <Check className="mt-0.5 shrink-0 text-emerald-400" size={14} aria-hidden />
-                    Active Pro required for License Center submissions
+                    Active membership required for License Center submissions
                   </li>
                   <li className="flex gap-2">
                     <Check className="mt-0.5 shrink-0 text-emerald-400" size={14} aria-hidden />
@@ -237,6 +240,42 @@ export function ProMembershipLanding() {
                 </ul>
               </div>
             </div>
+          </div>
+        </MotionSection>
+
+        <MotionSection className="mt-12">
+          <p className="text-[0.62rem] font-black uppercase tracking-[0.2em] text-[#FF1010]">Programs</p>
+          <h2 className="font-display mt-2 text-3xl uppercase text-white sm:text-4xl">Courses &amp; certification</h2>
+          <div className="mt-6 grid gap-4 md:grid-cols-3">
+            {JT_PROGRAMS.map((program) => (
+              <article key={program.key} className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+                <h3 className="text-sm font-bold uppercase tracking-[0.12em] text-white">{program.title}</h3>
+                <p className="font-display mt-3 text-3xl text-[#FFCF6A]">{program.price}</p>
+                <p className="mt-1 text-xs uppercase tracking-[0.14em] text-zinc-500">{program.period}</p>
+                <ul className="mt-4 space-y-2 text-sm text-zinc-400">
+                  {program.points.map((point) => (
+                    <li key={point} className="flex gap-2">
+                      <Check className="mt-0.5 shrink-0 text-emerald-400" size={14} aria-hidden />
+                      {point}
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <Link
+              href="/register-for-license"
+              className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 px-5 text-xs font-black uppercase tracking-[0.16em] text-zinc-300 transition hover:border-white/30"
+            >
+              Apply for a license
+            </Link>
+            <p className="text-sm text-zinc-500">
+              Partners: {JT_PARTNER_TYPES.join(", ")}.{" "}
+              <Link className="text-zinc-300 underline" href="/partners">
+                Partner with us
+              </Link>
+            </p>
           </div>
         </MotionSection>
       </section>

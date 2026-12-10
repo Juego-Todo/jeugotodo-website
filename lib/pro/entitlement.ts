@@ -79,7 +79,7 @@ export async function requireProMembership(input: {
     ok: false,
     response: NextResponse.json(
       {
-        error: "JuegoTodo Pro membership is required to access the License Center.",
+        error: "Juego Todo Membership is required to access the License Center.",
         redirectTo: PRO_PAGE_PATH,
       },
       { status: 403 },

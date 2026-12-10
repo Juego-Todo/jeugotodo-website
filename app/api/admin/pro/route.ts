@@ -3,7 +3,7 @@ import { requireMembershipAdmin } from "@/lib/membership/auth";
 import { resolveProAccessState } from "@/lib/pro/access";
 import type { ProMembershipRow } from "@/lib/supabase/types";
 
-/** List all JuegoTodo Pro memberships for admin monitoring. */
+/** List all Juego Todo Memberships for admin monitoring. */
 export async function GET(request: Request) {
   const admin = await requireMembershipAdmin(request);
   if ("response" in admin) {

@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { validateCartInput } from "@/lib/commerce/cart-validation";
 import { calculateLineItemsServer } from "@/lib/commerce/pricing-server";
+import { userHasActiveProMembership } from "@/lib/pro/entitlement";
 import { generatePaymentReference } from "@/lib/commerce/pricing";
 import { generateOrderNumber } from "@/lib/commerce/order-number";
 import { redeemPromoCodeServer } from "@/lib/platform/promo-server";
@@ -90,6 +91,7 @@ export async function POST(request: NextRequest) {
   const totals = await calculateLineItemsServer(cart, {
     accountType,
     membershipTier,
+    juegoTodoMember: await userHasActiveProMembership(user.id),
     promoCode,
     userId: user.id,
   });

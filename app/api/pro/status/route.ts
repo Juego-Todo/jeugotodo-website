@@ -5,7 +5,7 @@ import { resolveProAccessState } from "@/lib/pro/entitlement";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import type { ProMembershipRow } from "@/lib/supabase/types";
 
-/** Current user's JuegoTodo Pro / Unlimited plan status. */
+/** Current user's Juego Todo Membership / Unlimited plan status. */
 export async function GET(request: Request) {
   const auth = await requireAuthenticatedUser(request);
   if ("response" in auth) {

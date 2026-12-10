@@ -16,8 +16,20 @@ export const TAX_RATE = 0.12;
 export const FREE_SHIPPING_THRESHOLD = 5000;
 export const BASE_SHIPPING = 150;
 export const SHIPPING_PER_ITEM = 50;
+/**
+ * Shipping for a cart. Digital-only carts (tickets, courses, passes) ship
+ * nothing, so they are never charged shipping.
+ */
+export function computeShipping(discountedSubtotal: number, physicalItemCount: number) {
+  if (physicalItemCount <= 0) return 0;
+  if (discountedSubtotal >= FREE_SHIPPING_THRESHOLD) return 0;
+  return BASE_SHIPPING + SHIPPING_PER_ITEM * Math.max(0, physicalItemCount - 1);
+}
+
+/** Juego Todo Membership (₱1,999/yr) shop discount. */
+export const JT_MEMBERSHIP_SHOP_DISCOUNT_PERCENT = 10;
 /** Shown on product cards to highlight JT member value */
-export const JT_MEMBER_CARD_DISCOUNT_PERCENT = 7;
+export const JT_MEMBER_CARD_DISCOUNT_PERCENT = JT_MEMBERSHIP_SHOP_DISCOUNT_PERCENT;
 
 export function getMemberDisplayPricing(priceAmount: number) {
   const memberPrice = Math.round(priceAmount * (1 - JT_MEMBER_CARD_DISCOUNT_PERCENT / 100));
@@ -119,6 +131,8 @@ export function calculateLineItems(
     membershipTier?: MembershipTier;
     promoCode?: string;
     userId?: string | null;
+    /** Active Juego Todo Membership: 10% off (replaces the smaller shop-tier discount). */
+    juegoTodoMember?: boolean;
     resolveProduct?: (slug: string) => ReturnType<typeof resolveCartProduct>;
   },
 ) {
@@ -139,7 +153,10 @@ export function calculateLineItems(
         unitPrice -= basePrice * (athleteDiscount / 100);
       }
 
-      const membershipDiscount = getMembershipDiscountPercent(options?.membershipTier ?? "free");
+      const membershipDiscount = Math.max(
+        getMembershipDiscountPercent(options?.membershipTier ?? "free"),
+        options?.juegoTodoMember ? JT_MEMBERSHIP_SHOP_DISCOUNT_PERCENT : 0,
+      );
       if (membershipDiscount > 0) {
         unitPrice -= basePrice * (membershipDiscount / 100);
       }
@@ -152,6 +169,7 @@ export function calculateLineItems(
           ? `${product.name} (${getVariantSummary(product, entry.variantSelections ?? {})})`
           : product.name,
         category: product.category,
+        digital: Boolean(product.digital),
         unitPrice,
         quantity: entry.quantity,
         lineTotal: unitPrice * entry.quantity,
@@ -171,10 +189,8 @@ export function calculateLineItems(
 
   const discountedSubtotal = Math.max(0, subtotal - promoDiscount);
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
-  const shipping =
-    discountedSubtotal >= FREE_SHIPPING_THRESHOLD
-      ? 0
-      : BASE_SHIPPING + SHIPPING_PER_ITEM * Math.max(0, itemCount - 1);
+  const physicalItemCount = items.reduce((sum, item) => sum + (item.digital ? 0 : item.quantity), 0);
+  const shipping = computeShipping(discountedSubtotal, physicalItemCount);
   const tax = Math.round(discountedSubtotal * TAX_RATE);
   const total = discountedSubtotal + shipping + tax;
 
@@ -188,6 +204,7 @@ export function calculateLineItems(
     tax,
     total,
     itemCount,
+    physicalItemCount,
   };
 }
 

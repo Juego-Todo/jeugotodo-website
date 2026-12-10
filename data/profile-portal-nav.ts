@@ -43,7 +43,7 @@ export type PortalNavGroup = {
 const memberCoreNav: PortalNavItem[] = [
   { id: "overview", label: "Dashboard", icon: LayoutDashboard },
   { id: "calendar", label: "Calendar", icon: CalendarDays, href: "/calendar" },
-  { id: "pro", label: "JuegoTodo Pro", icon: Sparkles, href: "/pro" },
+  { id: "pro", label: "Juego Todo Membership", icon: Sparkles, href: "/pro" },
   { id: "membership", label: "My Membership", icon: UserRound, href: "/membership" },
   { id: "licenses", label: "Licenses", icon: FileBadge2, href: "/register-for-license" },
   { id: "important-documents", label: "Important Documents", icon: FileText },

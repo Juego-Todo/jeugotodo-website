@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
 
   if (hasActiveProMembership(existingPro)) {
     return NextResponse.json(
-      { error: "You already have an active JuegoTodo Pro membership.", redirectTo: "/pro" },
+      { error: "You already have an active Juego Todo Membership.", redirectTo: "/pro" },
       { status: 409 },
     );
   }
@@ -104,7 +104,7 @@ export async function POST(request: NextRequest) {
     payment,
     shipping_address: {
       fullName: userName,
-      line1: "Digital — JuegoTodo Pro",
+      line1: "Digital — Juego Todo Membership",
       city: "N/A",
       province: "N/A",
       postalCode: "0000",

@@ -97,7 +97,7 @@ export function MembershipStatus({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-[0.62rem] font-black uppercase tracking-[0.2em] text-[#FFCF6A]">
-            JuegoTodo Pro
+            Juego Todo Membership
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <ProBadge label={copy.label} variant={copy.badge} />

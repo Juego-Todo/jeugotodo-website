@@ -12,6 +12,8 @@ import {
 } from "react";
 import { useAuth } from "@/lib/auth/context";
 import { calculateLineItems } from "@/lib/commerce/pricing";
+import { hasActiveProMembership } from "@/lib/pro/access";
+import { useProMembership } from "@/lib/pro/use-pro-membership";
 import { getAutoWelcomePromoCode, redeemWelcomePromo } from "@/lib/profile/onboarding";
 import {
   approveOrderPayment,
@@ -196,15 +198,19 @@ export function CommerceProvider({ children }: { children: ReactNode }) {
     [user],
   );
 
+  const { membership: jtMembership } = useProMembership();
+  const juegoTodoMember = hasActiveProMembership(jtMembership);
+
   const totals = useMemo(
     () =>
       calculateLineItems(cart, {
         accountType: user?.accountType,
         membershipTier: userData.membershipTier,
+        juegoTodoMember,
         promoCode: checkoutDraft.promoCode,
         userId: user?.id,
       }),
-    [cart, user?.accountType, user?.id, userData.membershipTier, checkoutDraft.promoCode],
+    [cart, user?.accountType, user?.id, userData.membershipTier, juegoTodoMember, checkoutDraft.promoCode],
   );
 
   const cartCount = totals.itemCount;

@@ -64,7 +64,7 @@ export type AdminMemberRecord = {
   createdAt: string;
   /** False when Pro API failed — do not treat as Free. */
   proResolved: boolean;
-  /** JuegoTodo Pro entitlement (separate from shop membership_tier). */
+  /** Juego Todo Membership entitlement (separate from shop membership_tier). */
   proStatus: AdminProDisplayStatus;
   proEntitled: boolean;
   proMembershipId: string | null;
