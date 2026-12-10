@@ -21,17 +21,17 @@ const STATUS_COPY: Record<
   none: {
     label: "INACTIVE",
     badge: "locked",
-    hint: "Unlock License Center with an annual Pro membership.",
+    hint: "Join for ₱1,999/year: 10% off the shop, member perks and License Center access.",
   },
   inactive: {
     label: "INACTIVE",
     badge: "locked",
-    hint: "Unlock License Center with an annual Pro membership.",
+    hint: "Join for ₱1,999/year: 10% off the shop, member perks and License Center access.",
   },
   active: {
     label: "ACTIVE",
     badge: "active",
-    hint: "License Center unlocked.",
+    hint: "Member perks and License Center unlocked.",
   },
   expired: {
     label: "EXPIRED",
@@ -119,7 +119,7 @@ export function MembershipStatus({
           href={PRO_PAGE_PATH}
           className="inline-flex min-h-10 items-center justify-center rounded-full border border-white/15 px-4 text-[0.65rem] font-black uppercase tracking-[0.14em] text-white transition hover:border-[#FFCF6A]/40"
         >
-          {status === "active" ? "Manage" : status === "expired" ? "Renew" : "Become Pro"}
+          {status === "active" ? "Manage" : status === "expired" ? "Renew" : "Become a Member"}
         </Link>
       </div>
     </article>

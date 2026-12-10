@@ -1,5 +1,6 @@
 "use client";
 
+import { useHydrated } from "@/lib/use-hydrated";
 import { AnimatePresence, motion } from "framer-motion";
 import { Bookmark, Heart, Trash2 } from "lucide-react";
 import Link from "next/link";
@@ -20,6 +21,19 @@ import { getVariantSummary } from "@/lib/commerce/product-options";
 import { shopCategoryLabels } from "@/lib/commerce/types";
 
 export function CartPage() {
+  // The cart is stored in the browser; wait for hydration before rendering it.
+  const hydrated = useHydrated();
+  if (!hydrated) {
+    return (
+      <main className="min-h-[60vh] px-4 pb-16 pt-24 sm:px-6 sm:pt-28 lg:px-8" aria-busy="true">
+        <p className="mx-auto max-w-7xl text-sm text-zinc-500">Loading your cart…</p>
+      </main>
+    );
+  }
+  return <CartPageContent />;
+}
+
+function CartPageContent() {
   const router = useRouter();
   const { user } = useAuth();
   const {

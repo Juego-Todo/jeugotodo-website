@@ -162,7 +162,7 @@ function ProMembershipPanel({
         className="mt-6 inline-flex min-h-11 items-center justify-center rounded-lg bg-[#FF1010] px-5 text-xs font-semibold uppercase tracking-[0.14em] text-white transition hover:bg-[#ff2a2a]"
         href={PRO_PAGE_PATH}
       >
-        Upgrade to Pro
+        Become a Member
       </Link>
     </section>
   );
@@ -199,7 +199,7 @@ function LicenseCard({
     ctaLabel = "Unavailable";
   } else if (locked) {
     ctaLocked = true;
-    ctaLabel = "Upgrade to Pro";
+    ctaLabel = "Become a Member";
     ctaHref = PRO_PAGE_PATH;
   }
 
@@ -237,7 +237,7 @@ function LicenseCard({
 
       <p className="mt-4 text-[0.58rem] font-semibold uppercase tracking-[0.14em] text-zinc-600">
         {locked
-          ? "Pro membership required"
+          ? "Juego Todo Membership required"
           : statusUnknown
             ? "Membership verification required"
             : application

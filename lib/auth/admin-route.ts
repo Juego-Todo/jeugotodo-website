@@ -1,34 +1,10 @@
 import { NextResponse } from "next/server";
 import type { User } from "@supabase/supabase-js";
 import { isServerAdminUser } from "@/lib/auth/admin-access";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { resolveRequestUser } from "@/lib/auth/request-user";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
-async function resolveAdminUser(
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
-  request?: Request,
-): Promise<User | null> {
-  const {
-    data: { user: cookieUser },
-  } = await supabase.auth.getUser();
-
-  if (cookieUser) {
-    return cookieUser;
-  }
-
-  const header = request?.headers.get("authorization");
-  const token = header?.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  if (!token) {
-    return null;
-  }
-
-  const {
-    data: { user: tokenUser },
-  } = await supabase.auth.getUser(token);
-
-  return tokenUser ?? null;
-}
 
 export async function requireAdminServiceClient(request?: Request) {
   if (!isSupabaseConfigured()) {
@@ -37,16 +13,16 @@ export async function requireAdminServiceClient(request?: Request) {
     };
   }
 
-  const supabase = await createSupabaseServerClient();
-  const user = await resolveAdminUser(supabase, request);
+  const resolved = await resolveRequestUser(request);
+  const user = resolved?.user ?? null;
 
-  if (!user) {
+  if (!resolved || !user) {
     return {
       response: NextResponse.json({ error: "Authentication required." }, { status: 401 }),
     };
   }
 
-  const { data: adminProfile, error: adminError } = await supabase
+  const { data: adminProfile, error: adminError } = await resolved.supabase
     .from("profiles")
     .select("role, email")
     .eq("id", user.id)

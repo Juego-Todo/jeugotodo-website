@@ -102,7 +102,7 @@ export function OrderSummary({
         </div>
       ) : null}
 
-      {showShippingNote ? (
+      {showShippingNote && totals.physicalItemCount > 0 ? (
         <div className="mt-4">
           <FreeShippingBar compact totals={totals} />
           <p className="mt-2 text-[0.65rem] text-zinc-500">Estimated delivery: 3–7 business days</p>

@@ -100,7 +100,7 @@ export default async function TeamProfilePage({ params }: PageProps) {
                 <ul className="mt-5 space-y-3">
                   {team.roster.map((fighter) => (
                     <li className="rounded-2xl border border-white/10 bg-black/35 px-4 py-3" key={fighter.slug}>
-                      <Link className="font-semibold text-white hover:text-red-200" href={`/fighters/${fighter.slug}`}>
+                      <Link className="font-semibold text-white hover:text-red-200" href={`/latayanology?q=${encodeURIComponent(fighter.name)}`}>
                         {fighter.name}
                       </Link>
                       <p className="mt-1 text-sm text-zinc-400">

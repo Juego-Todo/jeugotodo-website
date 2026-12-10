@@ -245,14 +245,14 @@ export function AdminMemberDetailDrawer({
       }
       if (!response.ok) {
         if (response.status === 401 || response.status === 403) {
-          throw new Error("Unable to update Pro membership. Admin authentication failed.");
+          throw new Error("Unable to update membership. Admin authentication failed.");
         }
-        throw new Error(payload.error || "Unable to update Pro membership.");
+        throw new Error(payload.error || "Unable to update membership.");
       }
       onSaved();
       onModeChange("view");
     } catch (proError) {
-      setError(proError instanceof Error ? proError.message : "Unable to update Pro membership.");
+      setError(proError instanceof Error ? proError.message : "Unable to update membership.");
     } finally {
       setBusy(false);
       setProAction(null);
@@ -692,7 +692,7 @@ export function AdminMemberDetailDrawer({
                       <p className="mt-2 text-lg font-semibold text-white">Unlimited</p>
                       <p className="mt-2 text-sm leading-relaxed text-zinc-400">
                         Staff, admin, and owner accounts already have Unlimited access. License Center stays unlocked
-                        without a Pro membership.
+                        without a membership.
                       </p>
                     </div>
                   ) : (
@@ -725,7 +725,7 @@ export function AdminMemberDetailDrawer({
                                 : member.proStatus === "cancelled"
                                   ? "Until expiry"
                                   : member.proStatus
-                              : "No active Pro membership"}
+                              : "No active membership"}
                         </p>
                         {member.proMembershipId ? (
                           <p className="mt-2 font-mono text-xs text-zinc-500">{member.proMembershipId}</p>
@@ -758,7 +758,7 @@ export function AdminMemberDetailDrawer({
                               : "Upgrading..."
                             : member.proEntitled
                               ? "Renew +12 months"
-                              : "Upgrade to Pro"}
+                              : "Become a Member"}
                         </button>
                         <button
                           className="rounded-lg border border-white/12 px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-zinc-200 transition hover:border-white/25 disabled:opacity-60"

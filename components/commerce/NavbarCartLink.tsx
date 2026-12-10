@@ -7,8 +7,16 @@ import { useCommerce } from "@/lib/commerce/context";
 import { formatCurrency } from "@/lib/commerce/pricing";
 
 export function NavbarCartLink() {
-  const { cartCount, cartAddedSignal, totals, openCartDrawer } = useCommerce();
+  const { cartCount: storedCartCount, cartAddedSignal, totals, openCartDrawer } = useCommerce();
   const [pulse, setPulse] = useState(false);
+  // The cart lives in browser storage, so the server always renders an empty
+  // cart. Show the count only after mount to keep hydration in sync.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setMounted(true), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const cartCount = mounted ? storedCartCount : 0;
 
   useEffect(() => {
     if (cartAddedSignal === 0) {
@@ -56,7 +64,8 @@ export function NavbarCartLink() {
               exit={{ scale: 0, opacity: 0 }}
               initial={{ scale: 0, opacity: 0 }}
               key={cartCount}
-              transition={{ type: "spring", stiffness: 500, damping: 18 }}
+              // Springs only support two keyframes; the pulse uses three, so tween it.
+              transition={pulse ? { duration: 0.45, ease: "easeOut" } : { type: "spring", stiffness: 500, damping: 18 }}
             >
               {cartCount}
             </motion.span>

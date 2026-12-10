@@ -94,7 +94,7 @@ export function LicenseApplicationPageShell({ presetKey }: { presetKey: LicenseP
     return (
       <main className="flex min-h-[60vh] items-center justify-center px-4 pt-24">
         <p className="text-sm font-black uppercase tracking-[0.24em] text-zinc-400">
-          Checking Pro membership...
+          Checking membership...
         </p>
       </main>
     );
@@ -167,7 +167,7 @@ export function LicenseApplicationPageShell({ presetKey }: { presetKey: LicenseP
 
           <section className="mt-8 rounded-2xl border border-[#FFCF6A]/25 bg-[#FFCF6A]/[0.06] px-5 py-6">
             <ProBadge label="PRO REQUIRED" variant="locked" />
-            <h2 className="mt-3 text-lg font-semibold text-white">Pro membership required</h2>
+            <h2 className="mt-3 text-lg font-semibold text-white">Juego Todo Membership required</h2>
             <p className="mt-2 text-sm leading-relaxed text-zinc-400">
               License applications are available to Juego Todo Members. JT1 Local Membership does not unlock role
               licenses.
@@ -176,7 +176,7 @@ export function LicenseApplicationPageShell({ presetKey }: { presetKey: LicenseP
               className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-[#FF1010] px-5 text-xs font-semibold uppercase tracking-[0.14em] text-white transition hover:bg-[#ff2a2a]"
               href={PRO_PAGE_PATH}
             >
-              Upgrade to Pro
+              Become a Member
             </Link>
           </section>
         </div>

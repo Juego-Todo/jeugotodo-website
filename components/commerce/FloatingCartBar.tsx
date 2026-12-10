@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, ShoppingCart } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth/context";
 import { useCommerce } from "@/lib/commerce/context";
 import { getCheckoutAuthHref } from "@/lib/commerce/checkout-auth";
@@ -17,13 +18,20 @@ export function FloatingCartBar() {
   const pathname = usePathname();
   const { user } = useAuth();
   const { cartCount, totals, openCartDrawer } = useCommerce();
+  // Cart comes from browser storage; render nothing until mounted so the
+  // server HTML (always an empty cart) matches the first client render.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setMounted(true), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const eligibleSubtotal = totals.subtotal - totals.promoDiscount;
   const shippingRemaining = Math.max(0, FREE_SHIPPING_THRESHOLD - eligibleSubtotal);
   const shippingProgress = Math.min(100, (eligibleSubtotal / FREE_SHIPPING_THRESHOLD) * 100);
   const freeShippingUnlocked = shippingRemaining <= 0;
 
-  const hidden = cartCount === 0 || shouldHideFloatingCartChrome(pathname);
+  const hidden = !mounted || cartCount === 0 || shouldHideFloatingCartChrome(pathname);
 
   function goCheckout() {
     if (!user) {
@@ -45,7 +53,7 @@ export function FloatingCartBar() {
           transition={{ type: "spring", damping: 26, stiffness: 320 }}
         >
           <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#0a0a0a]/95 shadow-[0_20px_60px_rgba(0,0,0,0.65)] backdrop-blur-md">
-            {!freeShippingUnlocked ? (
+            {!freeShippingUnlocked && totals.physicalItemCount > 0 ? (
               <div className="border-b border-white/10 px-4 py-2.5">
                 <div className="flex items-center justify-between gap-2 text-[0.58rem] font-black uppercase tracking-[0.12em]">
                   <span className="text-zinc-400">Free Shipping</span>
