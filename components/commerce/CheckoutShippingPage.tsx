@@ -204,8 +204,8 @@ export function CheckoutShippingPage() {
       isDefault: setAsDefault || userData.addresses.length === 0,
     });
 
-    setCheckoutDraft({ ...checkoutDraft, addressId: address.id });
-    router.push("/checkout/payment");
+    setCheckoutDraft({ ...checkoutDraft, addressId: address.id, fulfillment: "ship" });
+    router.push("/checkout");
   }
 
   if (!user) {
@@ -401,7 +401,7 @@ export function CheckoutShippingPage() {
               className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-red-600 px-6 py-4 text-sm font-black uppercase tracking-[0.18em] text-white transition hover:bg-red-500 sm:w-auto"
               type="submit"
             >
-              Continue To Payment
+              Save & Continue
               <ArrowRight className="ml-2" size={18} aria-hidden />
             </button>
           </form>

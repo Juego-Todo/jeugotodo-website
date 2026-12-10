@@ -281,6 +281,7 @@ export async function createSupabaseOrder(input: {
   accountType: AccountType;
   membershipTier: MembershipTier;
   promoCode?: string;
+  fulfillment?: "ship" | "pickup";
 }): Promise<Order> {
   if (input.cart.length === 0) {
     throw new Error("Cart is empty.");
@@ -294,6 +295,7 @@ export async function createSupabaseOrder(input: {
       address: input.shippingAddress,
       paymentMethod: input.paymentMethod,
       promoCode: input.promoCode,
+      fulfillment: input.fulfillment,
     }),
   });
 

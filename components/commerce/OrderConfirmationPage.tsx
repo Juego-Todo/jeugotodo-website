@@ -4,6 +4,9 @@ import { ArrowRight, CheckCircle2, Clock3, Copy, TriangleAlert } from "lucide-re
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { PageNavigation } from "@/components/PageNavigation";
+import { CheckoutSteps } from "@/components/commerce/CheckoutSteps";
+import { PENDING_ORDER_TTL_MS } from "@/lib/commerce/checkout-flow";
+import { useCommerce } from "@/lib/commerce/context";
 import { getOrderById } from "@/lib/commerce/storage";
 import { formatCurrency } from "@/lib/commerce/pricing";
 import type { Order } from "@/lib/commerce/types";
@@ -29,6 +32,17 @@ export function OrderConfirmationPage({ orderId }: { orderId: string }) {
     return null;
   });
   const pollCount = useRef(0);
+  const { cart, clearCart, checkoutDraft, setCheckoutDraft } = useCommerce();
+  const cartCleared = useRef(false);
+
+  // PayMongo only sends buyers to the success URL after they pay, so the cart
+  // can be emptied now. On cancel it stays, so nothing they picked is lost.
+  useEffect(() => {
+    if (cartCleared.current || returnState !== "paid" || cart.length === 0) return;
+    cartCleared.current = true;
+    clearCart();
+    setCheckoutDraft({ addressId: checkoutDraft.addressId, fulfillment: checkoutDraft.fulfillment });
+  }, [returnState, cart.length, clearCart, setCheckoutDraft, checkoutDraft.addressId, checkoutDraft.fulfillment]);
 
   useEffect(() => {
     void getOrderById(orderId).then((result) => {
@@ -84,64 +98,115 @@ export function OrderConfirmationPage({ orderId }: { orderId: string }) {
 
   const paid = order.payment.status === "approved";
   const isPayMongo = order.payment.provider === "paymongo";
-  const confirmingPayment = returnState === "paid" && !paid && isPayMongo;
-  const cancelledPayment = returnState === "cancelled" && !paid;
+  const expired = !paid && order.status === "cancelled" && Boolean(order.payment.expiredAt);
+  const unpaidOnline = isPayMongo && !paid && order.status === "pending";
+  const confirmingPayment = returnState === "paid" && unpaidOnline;
+  const notCompleted = unpaidOnline && returnState === "cancelled";
+  const waiting = unpaidOnline && !confirmingPayment && !notCompleted;
+  const heldUntil = new Date(Date.parse(order.createdAt) + PENDING_ORDER_TTL_MS);
+  const lastFailure = !paid ? order.payment.lastFailure : undefined;
 
-  const heading = paid ? "Payment Confirmed" : "Order Confirmed";
-  const subcopy = paid
-    ? "Your payment has been received. We're preparing your order — track its status from your profile."
-    : confirmingPayment
-      ? "Thanks for paying via PayMongo. We're confirming your payment — this usually takes a few seconds."
+  const tone: "paid" | "waiting" | "problem" = paid
+    ? "paid"
+    : expired || notCompleted
+      ? "problem"
       : isPayMongo
-        ? "Your order has been created. Complete payment through PayMongo to confirm it."
-        : "Your order has been submitted. Complete payment using the reference below. An admin will verify and update your order status.";
+        ? "waiting"
+        : "paid";
+
+  const heading = paid
+    ? "Payment Confirmed"
+    : confirmingPayment
+      ? "Confirming Payment"
+      : expired
+        ? "Checkout Timed Out"
+        : notCompleted
+          ? "Payment Not Completed"
+          : waiting
+            ? "Waiting for Payment"
+            : "Order Placed";
+
+  const subcopy = paid
+    ? "Your payment has been received. We're preparing your order — track it from your profile."
+    : confirmingPayment
+      ? "Thanks for paying. PayMongo is confirming it with us — this usually takes a few seconds."
+      : expired
+        ? "This checkout wasn't paid within an hour, so we released it. Nothing was charged and your cart is still saved."
+        : notCompleted
+          ? "Nothing was charged. Your cart is still saved — try again, or pick another payment method."
+          : waiting
+            ? `Your order is held until ${heldUntil.toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" })}. Finish paying on PayMongo to confirm it.`
+            : "Your order has been submitted. Pay using the reference below and the JT team will confirm it.";
 
   return (
     <main className="overflow-hidden px-4 pt-24 sm:px-6 sm:pt-28 lg:px-8 lg:pt-32">
       <section className="relative mx-auto max-w-4xl py-10 sm:py-14">
         <PageNavigation currentLabel={heading} />
-        <div className="glass-panel mt-6 overflow-hidden rounded-[1.75rem]">
+        <CheckoutSteps current={paid || !isPayMongo ? 3 : 2} />
+        <div className="glass-panel overflow-hidden rounded-[1.75rem]">
           <div className="bg-[radial-gradient(circle_at_80%_0%,rgba(229,9,20,0.35),transparent_28rem),linear-gradient(135deg,#120305,#050506)] p-6 sm:p-8">
-            {paid ? (
+            {tone === "paid" ? (
               <CheckCircle2 className="text-emerald-300" size={40} aria-hidden />
-            ) : confirmingPayment ? (
+            ) : tone === "waiting" ? (
               <Clock3 className="text-amber-300" size={40} aria-hidden />
             ) : (
-              <CheckCircle2 className="text-emerald-300" size={40} aria-hidden />
+              <TriangleAlert className="text-red-300" size={40} aria-hidden />
             )}
             <h1 className="font-display mt-4 text-5xl uppercase text-white sm:text-6xl">{heading}</h1>
             <p className="mt-4 text-sm leading-7 text-zinc-300">{subcopy}</p>
-          </div>
 
-          <div className="space-y-5 p-6 sm:p-8">
-            {cancelledPayment && order.payment.checkoutUrl ? (
-              <div className="rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4">
-                <div className="flex items-start gap-3">
-                  <TriangleAlert className="mt-0.5 shrink-0 text-amber-300" size={18} aria-hidden />
-                  <div>
-                    <p className="text-sm font-semibold text-amber-200">Payment not completed</p>
-                    <p className="mt-1 text-sm text-amber-100/80">
-                      Your order is saved but unpaid. You can complete payment any time using the button
-                      below.
-                    </p>
-                    <a
-                      className="mt-3 inline-flex min-h-10 items-center justify-center rounded-full bg-amber-400 px-5 py-2 text-xs font-black uppercase tracking-[0.16em] text-black transition hover:bg-amber-300"
-                      href={order.payment.checkoutUrl}
-                    >
-                      Complete Payment
-                      <ArrowRight className="ml-2" size={14} aria-hidden />
-                    </a>
-                  </div>
-                </div>
+            {lastFailure && !expired ? (
+              <p className="mt-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+                Last attempt failed: {lastFailure.reason}
+              </p>
+            ) : null}
+
+            {(waiting || notCompleted) && order.payment.checkoutUrl ? (
+              <div className="mt-5 flex flex-col gap-3 text-xs font-black uppercase tracking-[0.16em] sm:flex-row">
+                <a
+                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#FF1010] px-6 text-white transition hover:bg-[#ff2828]"
+                  href={order.payment.checkoutUrl}
+                >
+                  {notCompleted ? "Try again on PayMongo" : "Finish payment"}
+                  <ArrowRight className="ml-2" size={14} aria-hidden />
+                </a>
+                <Link
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 px-6 text-white transition hover:bg-white/10"
+                  href="/checkout"
+                >
+                  Change payment method
+                </Link>
               </div>
             ) : null}
 
+            {expired ? (
+              <div className="mt-5 text-xs font-black uppercase tracking-[0.16em]">
+                <Link
+                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#FF1010] px-6 text-white transition hover:bg-[#ff2828]"
+                  href={cart.length > 0 ? "/checkout" : "/shop"}
+                >
+                  {cart.length > 0 ? "Back to checkout" : "Back to shop"}
+                  <ArrowRight className="ml-2" size={14} aria-hidden />
+                </Link>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="space-y-5 p-6 sm:p-8">
             <InfoRow label="Order Number" value={order.orderNumber ?? order.id.slice(0, 8).toUpperCase()} />
             <InfoRow label="Order Status" value={orderStatusLabels[order.status]} />
             <InfoRow label="Payment Method" value={paymentMethodLabels[order.payment.method]} />
             <InfoRow
               label="Payment Status"
-              value={confirmingPayment ? "Confirming..." : paymentStatusLabels[order.payment.status]}
+              value={
+                confirmingPayment
+                  ? "Confirming..."
+                  : expired
+                    ? "Expired"
+                    : unpaidOnline
+                      ? "Not paid yet"
+                      : paymentStatusLabels[order.payment.status]
+              }
             />
             <InfoRow label="Transaction ID" value={order.payment.paymongoPaymentId ?? order.payment.referenceNumber} />
             <InfoRow label="Total" value={formatCurrency(order.total)} />

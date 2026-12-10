@@ -157,3 +157,13 @@ export function verifyPayMongoWebhookSignature(rawBody: string, signatureHeader:
 
   return false;
 }
+
+/** Close a hosted checkout so it can no longer be paid. Best effort: errors are returned, not thrown. */
+export async function expirePayMongoCheckoutSession(sessionId: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await payMongoRequest(`/checkout_sessions/${encodeURIComponent(sessionId)}/expire`, { method: "POST" });
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Unable to expire checkout session." };
+  }
+}

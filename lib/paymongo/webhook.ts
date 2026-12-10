@@ -51,3 +51,23 @@ export function paidAmountMatchesOrder(
 ): boolean {
   return paid.currency === "PHP" && paid.amountCentavos === Math.round(orderTotalPesos * 100);
 }
+
+type FailedPaymentAttributes = {
+  failed_message?: string | null;
+  failed_code?: string | null;
+  last_payment_error?: { failed_message?: string | null; failed_code?: string | null; message?: string | null } | null;
+  source?: { type?: string | null } | null;
+};
+
+/** Human-readable reason for a `payment.failed` event, kept short for staff screens. */
+export function extractFailureReason(attributes: FailedPaymentAttributes | null | undefined): string {
+  const message =
+    attributes?.failed_message ??
+    attributes?.last_payment_error?.failed_message ??
+    attributes?.last_payment_error?.message ??
+    null;
+  const code = attributes?.failed_code ?? attributes?.last_payment_error?.failed_code ?? null;
+  const method = attributes?.source?.type ? ` (${attributes.source.type})` : "";
+  const text = (message?.trim() || (code ? code.replace(/_/g, " ") : "") || "Payment failed").slice(0, 200);
+  return `${text}${method}`;
+}

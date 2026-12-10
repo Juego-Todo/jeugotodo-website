@@ -9,27 +9,27 @@ import { redeemPromoCodeServer } from "@/lib/platform/promo-server";
 import type { CartItem, MembershipTier, OrderPayment, PaymentMethod, ShippingAddress } from "@/lib/commerce/types";
 import type { AccountType } from "@/lib/auth/types";
 import {
-  createPayMongoCheckoutSession,
-  type PayMongoLineItem,
-  type PayMongoPaymentMethodType,
-} from "@/lib/paymongo/client";
+  applyFulfillment,
+  isOnlinePaymentMethod,
+  needsShippingAddress,
+  nonShippingAddress,
+  payMongoMethodOnly,
+  payMongoMethodsFor,
+  resolveFulfillment,
+} from "@/lib/commerce/checkout-flow";
+import { expireStalePendingOrders } from "@/lib/commerce/expire-orders";
+import { createPayMongoCheckoutSession, type PayMongoLineItem } from "@/lib/paymongo/client";
 import { getSiteUrl, isPayMongoConfigured } from "@/lib/paymongo/config";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
-
-const PAYMENT_METHOD_MAP: Partial<Record<PaymentMethod, PayMongoPaymentMethodType[]>> = {
-  gcash: ["gcash"],
-  maya: ["paymaya"],
-  credit_card: ["card"],
-  bank_transfer: ["dob"],
-};
 
 type CheckoutRequestBody = {
   cart?: CartItem[];
   address?: ShippingAddress;
   paymentMethod?: PaymentMethod;
   promoCode?: string;
+  fulfillment?: "ship" | "pickup";
 };
 
 export async function POST(request: NextRequest) {
@@ -46,16 +46,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const { cart, address, paymentMethod, promoCode } = body;
+  const { cart, paymentMethod, promoCode } = body;
+  const fulfillment = resolveFulfillment(body.fulfillment, paymentMethod);
 
   const cartError = validateCartInput(cart);
   if (cartError || !Array.isArray(cart)) {
     return NextResponse.json({ error: cartError ?? "Cart is empty." }, { status: 400 });
   }
-  if (!address?.line1 || !address.fullName) {
-    return NextResponse.json({ error: "Shipping address is required." }, { status: 400 });
-  }
-  if (!paymentMethod || !PAYMENT_METHOD_MAP[paymentMethod]) {
+  if (!isOnlinePaymentMethod(paymentMethod)) {
     return NextResponse.json(
       { error: "This payment method is verified manually.", configured: false },
       { status: 200 },
@@ -87,8 +85,13 @@ export async function POST(request: NextRequest) {
   const userEmail = profile?.email ?? user.email ?? "";
   const userName = profile?.full_name ?? userEmail;
 
+  // Release this and other buyers' timed-out checkouts (and their promo codes).
+  await expireStalePendingOrders(service, { limit: 25 }).catch((error) =>
+    console.error("checkout: stale order sweep failed", error),
+  );
+
   // Server-side re-pricing — never trust client totals.
-  const totals = await calculateLineItemsServer(cart, {
+  const pricedTotals = await calculateLineItemsServer(cart, {
     accountType,
     membershipTier,
     juegoTodoMember: await userHasActiveProMembership(user.id),
@@ -96,13 +99,26 @@ export async function POST(request: NextRequest) {
     userId: user.id,
   });
 
-  if ("promoError" in totals && totals.promoError) {
-    return NextResponse.json({ error: totals.promoError }, { status: 400 });
+  if ("promoError" in pricedTotals && pricedTotals.promoError) {
+    return NextResponse.json({ error: pricedTotals.promoError }, { status: 400 });
   }
 
-  if (totals.items.length === 0) {
+  if (pricedTotals.items.length === 0) {
     return NextResponse.json({ error: "Cart items are no longer available." }, { status: 400 });
   }
+
+  const totals = applyFulfillment(pricedTotals, fulfillment);
+  const shipsSomething = needsShippingAddress(totals.physicalItemCount, fulfillment);
+  if (shipsSomething && (!body.address?.line1 || !body.address.fullName)) {
+    return NextResponse.json({ error: "Shipping address is required." }, { status: 400 });
+  }
+  const address: ShippingAddress =
+    shipsSomething && body.address
+      ? body.address
+      : nonShippingAddress(
+          { fullName: body.address?.fullName || userName, phone: body.address?.phone || profile?.phone },
+          fulfillment,
+        );
 
   const orderId = randomUUID();
   const orderNumber = generateOrderNumber("JT-ORD");
@@ -192,31 +208,50 @@ export async function POST(request: NextRequest) {
   }
 
   // 3) Create the PayMongo session; if that fails, cancel the order we just made.
+  //    Offer every method (chosen one first) so a failed GCash attempt can switch
+  //    to Maya or card; fall back to just the chosen one if the account refuses.
+  const sessionInput = {
+    lineItems,
+    successUrl: `${siteUrl}/checkout/confirmation/${orderId}?paid=1`,
+    cancelUrl: `${siteUrl}/checkout/confirmation/${orderId}?cancelled=1`,
+    referenceNumber: orderNumber,
+    description: `Juego Todo order ${orderNumber}`,
+    metadata: {
+      order_id: orderId,
+      order_number: orderNumber,
+      user_id: user.id,
+    },
+    billing: {
+      name: userName,
+      email: userEmail,
+      phone: profile?.phone || address.phone || undefined,
+    },
+  };
   let session;
   try {
-    session = await createPayMongoCheckoutSession({
-      lineItems,
-      paymentMethodTypes: PAYMENT_METHOD_MAP[paymentMethod] ?? ["gcash"],
-      successUrl: `${siteUrl}/checkout/confirmation/${orderId}?paid=1`,
-      cancelUrl: `${siteUrl}/checkout/confirmation/${orderId}?cancelled=1`,
-      referenceNumber: orderNumber,
-      description: `Juego Todo order ${orderNumber}`,
-      metadata: {
-        order_id: orderId,
-        order_number: orderNumber,
-        user_id: user.id,
-      },
-      billing: {
-        name: userName,
-        email: userEmail,
-        phone: profile?.phone || address.phone || undefined,
-      },
-    });
+    try {
+      session = await createPayMongoCheckoutSession({
+        ...sessionInput,
+        paymentMethodTypes: payMongoMethodsFor(paymentMethod),
+      });
+    } catch (firstError) {
+      console.error("checkout: full method list refused, retrying with chosen method", firstError);
+      session = await createPayMongoCheckoutSession({
+        ...sessionInput,
+        paymentMethodTypes: payMongoMethodOnly(paymentMethod),
+      });
+    }
   } catch (error) {
     await service
       .from("orders")
       .update({ status: "cancelled", payment: { ...payment, status: "rejected" } })
       .eq("id", orderId);
+    if (totals.promoCode) {
+      await service
+        .from("promo_codes")
+        .update({ redeemed: false, redeemed_at: null, order_id: null })
+        .eq("order_id", orderId);
+    }
     const message = error instanceof Error ? error.message : "Unable to start PayMongo checkout.";
     return NextResponse.json({ error: message }, { status: 502 });
   }
@@ -227,6 +262,7 @@ export async function POST(request: NextRequest) {
       payment: {
         ...payment,
         paymongoCheckoutSessionId: session.id,
+        paymongoPaymentIntentId: session.paymentIntentId,
         checkoutUrl: session.checkoutUrl,
       },
     })

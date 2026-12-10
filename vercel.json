@@ -4,6 +4,10 @@
     {
       "path": "/api/cron/fighter-majority",
       "schedule": "7 16 * * *"
+    },
+    {
+      "path": "/api/cron/expire-orders",
+      "schedule": "41 18 * * *"
     }
   ]
 }
