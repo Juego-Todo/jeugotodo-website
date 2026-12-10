@@ -109,15 +109,42 @@ function mergeAthleteProfile(user: UserProfile, base: AthleteCredentialProfile):
   };
 }
 
+const EMPTY_ATHLETE_PROFILE: AthleteCredentialProfile = {
+  rank: "Unranked",
+  division: "",
+  record: "0-0-0",
+  wins: 0,
+  losses: 0,
+  draws: 0,
+  koWins: 0,
+  submissionWins: 0,
+  decisionWins: 0,
+  winRate: 0,
+  finishRate: 0,
+  team: "",
+  gym: "",
+  region: "",
+  country: "Philippines",
+  status: "Active",
+  matchCount: 0,
+  physical: { height: "—", weight: "—", reach: "—", stance: "—", weaponSpecialty: "—", fightStyle: "—" },
+  statistics: { knockouts: 0, submissions: 0, decisions: 0, avgFightTime: "—", weaponRoundWins: 0 },
+  analytics: { strikingAccuracy: 0, defensiveRate: 0, takedownDefense: 0, averagePoints: 0 },
+  fightHistory: [],
+  achievements: [],
+  bannerTone: "from-red-950/85 via-black/75 to-zinc-950/90",
+  winStreak: 0,
+};
+
 export function resolveAthleteProfile(user: UserProfile, roles: ProfileRoleId[]): AthleteCredentialProfile | undefined {
   if (!roles.includes("fighter") && user.accountType !== "athlete") {
     return undefined;
   }
 
   const nameKey = slugifyName(user.fullName);
-  const base =
-    demoAthleteProfiles[nameKey] ??
-    (user.fullName.toLowerCase().includes("kiran") ? demoAthleteProfiles["kiran-aames"] : demoAthleteProfiles.default);
+  // Named demo accounts keep their showcase data; real fighters start from an empty record
+  // and get their Latayanology record applied once it loads (see applyMemberFightRecord).
+  const base = demoAthleteProfiles[nameKey] ?? EMPTY_ATHLETE_PROFILE;
 
   return mergeAthleteProfile(user, base);
 }
@@ -162,11 +189,8 @@ export function buildProfileIdentity(user: UserProfile, userData: UserCommerceDa
     athlete,
     profileCompletion: calculateProfileCompletion(user, userData, athlete),
     recentActivity: [
-      { label: "Profile updated", date: "2 days ago" },
-      { label: "Uploaded new fight footage", date: "1 week ago" },
-      ...(userData.notifications[0]
-        ? [{ label: userData.notifications[0].title, date: "Recently" }]
-        : [{ label: "Joined JTGC platform", date: new Date(user.createdAt).toLocaleDateString() }]),
+      ...(userData.notifications[0] ? [{ label: userData.notifications[0].title, date: "Recently" }] : []),
+      { label: "Joined Juego Todo", date: new Date(user.createdAt).toLocaleDateString() },
     ],
   };
 }
