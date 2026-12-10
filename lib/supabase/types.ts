@@ -328,6 +328,9 @@ type PromoCodeRow = {
   order_id: string | null;
   expires_at: string | null;
   created_at: string;
+  /** Shared code anyone signed in can use any number of times. */
+  reusable: boolean;
+  label: string | null;
 };
 
 type FightRecordRow = {

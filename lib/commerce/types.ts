@@ -120,6 +120,9 @@ export type Order = {
 export type CheckoutDraft = {
   addressId?: string;
   fulfillment?: "ship" | "pickup";
+  /** Set when the server accepted promoCode (database codes). */
+  promoDiscountPercent?: number;
+  promoLabel?: string;
   paymentMethod?: PaymentMethod;
   promoCode?: string;
 };

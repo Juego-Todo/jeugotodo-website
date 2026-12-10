@@ -15,7 +15,8 @@ import { getShopProduct } from "@/data/shop";
 import { useAuth } from "@/lib/auth/context";
 import { useCommerce } from "@/lib/commerce/context";
 import { getCheckoutAuthHref } from "@/lib/commerce/checkout-auth";
-import { formatCurrency, resolvePromoCode } from "@/lib/commerce/pricing";
+import { formatCurrency } from "@/lib/commerce/pricing";
+import { checkPromoCode } from "@/lib/commerce/promo-client";
 import { getStockLabel } from "@/lib/commerce/product-visuals";
 import { getVariantSummary } from "@/lib/commerce/product-options";
 import { shopCategoryLabels } from "@/lib/commerce/types";
@@ -69,21 +70,20 @@ function CartPageContent() {
     }, 350);
   }
 
-  function applyPromo() {
-    const code = promoInput.trim().toUpperCase();
-    const promo = resolvePromoCode(code, {
+  async function applyPromo() {
+    const result = await checkPromoCode(promoInput, {
       accountType: user?.accountType,
       membershipTier: userData.membershipTier,
       userId: user?.id,
     });
-    if (!promo?.ok) {
-      setPromoError(promo?.error ?? "Invalid promo code.");
+    if (!result.ok) {
+      setPromoError(result.error);
       setPromoSuccess(false);
       return;
     }
     setPromoError(null);
     setPromoSuccess(true);
-    setCheckoutDraft({ ...checkoutDraft, promoCode: promo.code });
+    setCheckoutDraft({ ...checkoutDraft, ...result.draft });
   }
 
   return (

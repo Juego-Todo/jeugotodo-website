@@ -34,17 +34,22 @@ export async function resolvePromoCodeServer(
     return resolvePromoCode(promoCode, options);
   }
 
-  if (/^JT10-[A-Z0-9]{8,20}$/.test(normalized)) {
+  // Codes stored in the database: single-use welcome codes and shared codes.
+  // Shared codes live only in the database so they never appear in the public repo.
+  const isWelcomeCode = /^JT10-[A-Z0-9]{8,20}$/.test(normalized);
+  if (isWelcomeCode || /^[A-Z0-9-]{4,40}$/.test(normalized)) {
     const validated = await validatePromoCodeServer(normalized, options?.userId ?? null);
-    if (validated.invalid) {
+    if (!validated.invalid) {
+      return {
+        ok: true as const,
+        code: validated.code,
+        discountPercent: validated.discountPercent,
+        label: validated.label ?? "Welcome onboarding reward",
+      };
+    }
+    if (isWelcomeCode || validated.reason !== "Promo code not found.") {
       return { ok: false as const, code: normalized, error: validated.reason };
     }
-    return {
-      ok: true as const,
-      code: validated.code,
-      discountPercent: validated.discountPercent,
-      label: "Welcome onboarding reward",
-    };
   }
 
   const welcome = resolveWelcomePromo(normalized, options?.userId);
