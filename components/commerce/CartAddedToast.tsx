@@ -1,18 +1,17 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Check, X } from "lucide-react";
+import { ArrowRight, Check, Truck, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CartItemPhoto } from "@/components/commerce/CartItemPhoto";
-import { FreeShippingBar } from "@/components/commerce/FreeShippingBar";
 import { getShopProduct } from "@/data/shop";
 import { useAuth } from "@/lib/auth/context";
 import { useCommerce } from "@/lib/commerce/context";
 import { getCheckoutAuthHref } from "@/lib/commerce/checkout-auth";
 import { shouldHideFloatingCartChrome } from "@/lib/commerce/floating-cart-visibility";
-import { formatCurrency } from "@/lib/commerce/pricing";
+import { formatCurrency, FREE_SHIPPING_THRESHOLD } from "@/lib/commerce/pricing";
 
 const TOAST_MS = 5000;
 
@@ -24,6 +23,9 @@ export function CartAddedToast() {
   const [dismissedSignal, setDismissedSignal] = useState(0);
   const product = lastAddedSlug ? getShopProduct(lastAddedSlug) : null;
   const chromeHidden = shouldHideFloatingCartChrome(pathname);
+  const eligibleSubtotal = totals.subtotal - totals.promoDiscount;
+  const shippingRemaining = Math.max(0, FREE_SHIPPING_THRESHOLD - eligibleSubtotal);
+  const shippingProgress = Math.min(100, (eligibleSubtotal / FREE_SHIPPING_THRESHOLD) * 100);
   const visible =
     cartAddedSignal > 0 &&
     cartAddedSignal !== dismissedSignal &&
@@ -59,66 +61,69 @@ export function CartAddedToast() {
         <motion.div
           animate={{ opacity: 1, y: 0, scale: 1 }}
           aria-live="polite"
-          className="pointer-events-none fixed inset-x-4 bottom-[7.5rem] z-[55] sm:inset-x-auto sm:right-4 sm:bottom-[8.5rem] sm:w-[min(100vw-2rem,22rem)]"
+          className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[56] sm:inset-x-auto sm:right-4 sm:w-[min(100vw-2rem,22rem)] lg:bottom-[calc(var(--site-footer-h,0px)+1rem)]"
           exit={{ opacity: 0, y: 12, scale: 0.98 }}
           initial={{ opacity: 0, y: 20, scale: 0.98 }}
           role="status"
           transition={{ type: "spring", damping: 26, stiffness: 320 }}
         >
-          <div className="pointer-events-auto overflow-hidden rounded-2xl border border-white/10 bg-[#0a0a0a]/95 shadow-[0_24px_70px_rgba(0,0,0,0.6)] backdrop-blur-md">
-            <div className="flex items-start gap-3 p-4">
+          {/* Sits exactly over the floating cart bar while visible, so the two never stack. */}
+          <div className="pointer-events-auto overflow-hidden rounded-2xl border border-white/10 bg-[#0a0a0a] shadow-[0_24px_70px_rgba(0,0,0,0.7)]">
+            <div className="flex items-center gap-3 p-4 pb-3">
               <div className="relative shrink-0">
-                <CartItemPhoto className="h-16 w-16" product={product} sizes="64px" />
-                <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-black">
-                  <Check aria-hidden size={13} strokeWidth={3} />
+                <CartItemPhoto className="h-14 w-14" product={product} sizes="56px" />
+                <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-black ring-2 ring-[#0a0a0a]">
+                  <Check aria-hidden size={11} strokeWidth={3} />
                 </span>
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[0.58rem] font-black uppercase tracking-[0.22em] text-emerald-300">Added To Cart</p>
-                <p className="mt-1 truncate text-sm font-semibold text-white">{product.name}</p>
-                <p className="mt-1 text-xs text-zinc-400">
+                <p className="text-[0.6rem] font-black uppercase tracking-[0.2em] text-emerald-300">Added to cart</p>
+                <p className="mt-0.5 truncate text-sm font-semibold text-white">{product.name}</p>
+                <p className="mt-0.5 text-xs text-zinc-400">
                   Qty {lastAddedQuantity} · {formatCurrency(product.priceAmount * lastAddedQuantity)}
-                </p>
-                <p className="mt-1 text-xs text-zinc-500">
-                  Cart total {formatCurrency(totals.subtotal)} · {cartCount} item{cartCount === 1 ? "" : "s"}
                 </p>
               </div>
               <button
-                aria-label="Dismiss"
-                className="rounded-full p-1 text-zinc-500 transition hover:text-white"
+                aria-label="Keep shopping"
+                className="-mr-1 -mt-1 self-start rounded-full p-1.5 text-zinc-500 transition hover:bg-white/5 hover:text-white"
                 onClick={dismiss}
                 type="button"
               >
-                <X aria-hidden size={14} />
+                <X aria-hidden size={15} />
               </button>
             </div>
 
-            <div className="px-4 pb-3">
-              <FreeShippingBar compact totals={totals} />
-            </div>
+            {shippingRemaining > 0 && totals.physicalItemCount > 0 ? (
+              <div className="px-4 pb-3">
+                <div className="flex items-center justify-between gap-2 text-[0.65rem] font-semibold uppercase tracking-[0.1em]">
+                  <span className="flex items-center gap-1.5 text-zinc-400">
+                    <Truck aria-hidden size={13} className="text-[#FF1010]" />
+                    Free shipping
+                  </span>
+                  <span className="text-zinc-300">{formatCurrency(shippingRemaining)} to go</span>
+                </div>
+                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10">
+                  <div className="h-full rounded-full bg-[#FF1010]" style={{ width: `${shippingProgress}%` }} />
+                </div>
+              </div>
+            ) : null}
 
-            <div className="grid grid-cols-1 gap-2 border-t border-white/10 p-3 sm:grid-cols-3">
-              <button
-                className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/10 text-[0.62rem] font-black uppercase tracking-[0.1em] text-zinc-300 transition hover:text-white sm:min-h-10 sm:text-[0.58rem]"
-                onClick={dismiss}
-                type="button"
-              >
-                Continue
-              </button>
+            {/* Site-wide, buttons inherit their font from the parent, so size and weight are set on this row. */}
+            <div className="flex items-center gap-2 border-t border-white/10 p-3 text-xs font-black">
               <Link
-                className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/10 text-[0.62rem] font-black uppercase tracking-[0.1em] text-white transition hover:border-[#FF1010]/40 sm:min-h-10 sm:text-[0.58rem]"
+                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full border border-white/15 text-xs font-black uppercase tracking-[0.12em] text-white transition hover:border-white/35"
                 href="/cart"
                 onClick={dismiss}
               >
-                View Cart
+                View cart ({cartCount})
               </Link>
               <button
-                className="inline-flex min-h-11 items-center justify-center gap-1 rounded-full bg-[#FF1010] text-[0.62rem] font-black uppercase tracking-[0.1em] text-white transition hover:bg-[#ff2828] sm:min-h-10 sm:text-[0.58rem]"
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#FF1010] text-xs font-black uppercase tracking-[0.12em] text-white transition hover:bg-[#ff2828]"
                 onClick={goCheckout}
                 type="button"
               >
                 Checkout
-                <ArrowRight size={12} aria-hidden />
+                <ArrowRight size={13} aria-hidden />
               </button>
             </div>
 

@@ -13,8 +13,8 @@ export function UndoSnackbar() {
   const product = pendingRemoval ? getShopProduct(pendingRemoval.productSlug) : null;
   const floatingCartVisible = cartCount > 0 && !shouldHideFloatingCartChrome(pathname);
   const bottomClass = floatingCartVisible
-    ? "bottom-[calc(max(1rem,env(safe-area-inset-bottom))+6.5rem)] sm:bottom-[8.5rem]"
-    : "bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-8";
+    ? "bottom-[calc(max(1rem,env(safe-area-inset-bottom))+6.5rem)] sm:bottom-[8.5rem] lg:bottom-[calc(var(--site-footer-h,0px)+8.5rem)]"
+    : "bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-8 lg:bottom-[calc(var(--site-footer-h,0px)+2rem)]";
 
   return (
     <AnimatePresence>
