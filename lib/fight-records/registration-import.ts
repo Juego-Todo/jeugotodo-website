@@ -111,7 +111,7 @@ export function prepareRegistrationFighters(rows: RegistrationFighterRow[]) {
     }
 
     const dateOfBirth = parseFlexibleDate(row.dateOfBirth || null);
-    const weightClass = cleanText(row.weightClass) || cleanText(row.walkingWeight);
+    const weightClass = withUnit(cleanText(row.weightClass) || cleanText(row.walkingWeight), "kg");
     const hometown = cleanText(row.address).split(",")[0]?.trim() || cleanText(row.nationality);
 
     prepared.push({
@@ -120,9 +120,9 @@ export function prepareRegistrationFighters(rows: RegistrationFighterRow[]) {
       lastName,
       displayName: titleCaseName(displayName),
       nickname: nicknameFromAlias(row.alias || "", displayName),
-      gym: cleanText(row.gym),
+      gym: placeholderToEmpty(cleanText(row.gym)),
       hometown,
-      height: cleanText(row.height),
+      height: withUnit(cleanText(row.height), "cm"),
       weightClass,
       photoSourceUrl: cleanText(row.facebook),
       dateOfBirth,
@@ -163,6 +163,17 @@ export async function previewRegistrationImport(input?: {
       dateOfBirth: row.dateOfBirth,
     })),
   };
+}
+
+/** Spreadsheet cells like "0" or "N/A" mean "no answer". */
+function placeholderToEmpty(value: string) {
+  return /^(0|-+|n\/?a|none|no gym)$/i.test(value) ? "" : value;
+}
+
+/** Bare numbers ("55", "158") get their unit so profiles read "55 kg". */
+function withUnit(value: string, unit: string) {
+  const cleaned = placeholderToEmpty(value);
+  return /^\d+(\.\d+)?$/.test(cleaned) ? `${cleaned} ${unit}` : cleaned;
 }
 
 async function uniqueFighterSlug(
@@ -212,7 +223,7 @@ export async function applyRegistrationImport(input?: {
 
   for (const fighter of fighters) {
     try {
-      const existingByName = await findExistingFighter(client, fighter.normalizedName, fighter.gym);
+      const existingByName = await findExistingFighter(client, fighter.normalizedName, fighter.gym, { fuzzyTokens: true });
       if (!existingByName) {
         const { count } = await client
           .from("fighters")
