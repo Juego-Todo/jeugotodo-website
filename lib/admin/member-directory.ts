@@ -70,7 +70,107 @@ export type AdminMemberRecord = {
   proMembershipId: string | null;
   proExpiresAt: string | null;
   proPaymentStatus: string | null;
+  /**
+   * Latayanology fighter record. "unclaimed" rows are fighter records with no login yet
+   * (listed in Users so the roster is complete); "claimed" marks a login that owns one.
+   */
+  fighterRecord?: {
+    status: "claimed" | "unclaimed";
+    fighterId: string;
+    slug: string;
+    hasEmail: boolean;
+    inviteStatus: string;
+  };
 };
+
+/** Fighter-roster row shape used to merge unclaimed records into the Users list. */
+export type DirectoryRosterRow = {
+  id: string;
+  slug: string;
+  displayName: string;
+  gym: string;
+  email: string;
+  inviteStatus: string;
+  claimedByUser: boolean;
+  claimStatus: string;
+  userId: string | null;
+  createdAt: string;
+};
+
+export function isUnclaimedFighterRow(member: AdminMemberRecord) {
+  return member.fighterRecord?.status === "unclaimed";
+}
+
+/** Members plus one row per fighter record that has no login yet. */
+export function mergeFighterRosterIntoUsers(
+  members: AdminMemberRecord[],
+  roster: DirectoryRosterRow[],
+): AdminMemberRecord[] {
+  const byUser = new Map(roster.filter((row) => row.userId).map((row) => [row.userId as string, row]));
+  const withClaims = members.map((member) => {
+    const row = byUser.get(member.userId);
+    if (!row) return member;
+    return {
+      ...member,
+      fighterRecord: {
+        status: "claimed" as const,
+        fighterId: row.id,
+        slug: row.slug,
+        hasEmail: true,
+        inviteStatus: row.inviteStatus,
+      },
+    };
+  });
+
+  const unclaimed = roster
+    .filter((row) => !row.userId && !row.claimedByUser && row.claimStatus !== "claimed")
+    .map((row): AdminMemberRecord => {
+      const { firstName, lastName } = splitFullName(row.displayName);
+      return {
+        userId: `fighter-record:${row.id}`,
+        firstName: firstName || "—",
+        lastName,
+        username: "—",
+        email: "",
+        phone: "—",
+        dateOfBirth: "—",
+        gender: "—",
+        bloodType: "—",
+        nationality: "—",
+        civilStatus: "—",
+        accountType: "athlete",
+        accountTypeLabel: "Fighter",
+        role: "user",
+        city: "—",
+        gym: displayValue(row.gym),
+        country: "—",
+        membershipTier: "free",
+        bio: "—",
+        memberSince: formatDate(row.createdAt),
+        orders: 0,
+        lifetimeSpent: 0,
+        tags: ["fighter"],
+        licenseStatus: null,
+        fullName: row.displayName,
+        createdAt: row.createdAt,
+        proResolved: true,
+        proStatus: "none",
+        proEntitled: false,
+        proMembershipId: null,
+        proExpiresAt: null,
+        proPaymentStatus: null,
+        fighterRecord: {
+          status: "unclaimed",
+          fighterId: row.id,
+          slug: row.slug,
+          hasEmail: Boolean(row.email),
+          inviteStatus: row.inviteStatus,
+        },
+      };
+    });
+
+  return [...withClaims, ...unclaimed];
+}
 
 export type AdminProMembershipSummary = {
   userId: string;
