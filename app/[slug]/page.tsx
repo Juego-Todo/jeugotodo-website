@@ -12,8 +12,16 @@ type PageProps = {
   params: Promise<{ slug: string }>;
 };
 
+// Slugs that have their own app/<slug>/page.tsx. Prerendering them here too
+// makes the build emit a static <slug>.html from this catch-all that is served
+// instead of the dedicated (dynamic) page, e.g. /latayanology showed the old
+// licensed-only fighter list instead of the imported fight records.
+const DEDICATED_ROUTES = new Set(["latayanology"]);
+
 export function generateStaticParams() {
-  return Object.keys(pageContent).map((slug) => ({ slug }));
+  return Object.keys(pageContent)
+    .filter((slug) => !DEDICATED_ROUTES.has(slug))
+    .map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
