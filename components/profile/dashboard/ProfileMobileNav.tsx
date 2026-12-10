@@ -37,7 +37,7 @@ const fanIcons: Record<MobileTabId, typeof LayoutDashboard> = {
 
 const opsMoreItems: { id: WorkspaceTabId; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "tickets", label: "Tickets", icon: Ticket },
-  { id: "members", label: "Members", icon: Users },
+  { id: "members", label: "Users", icon: Users },
   { id: "calendar", label: "Calendar", icon: CalendarDays },
   { id: "latayanology", label: "Latayanology", icon: Database },
   { id: "membership-analytics", label: "Member Analytics", icon: BarChart3 },

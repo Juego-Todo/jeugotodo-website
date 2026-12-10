@@ -173,7 +173,7 @@ export function buildProfileRoleModule(input: {
         quickLinks: [
           { label: "License Queue", href: "/profile?tab=licenses" },
           { label: "Shop Manager", href: "/profile?tab=shop" },
-          { label: "Member Directory", href: "/profile?tab=members" },
+          { label: "Users", href: "/profile?tab=members" },
           { label: "Settings", section: "settings" },
         ],
         careerSnapshot: [

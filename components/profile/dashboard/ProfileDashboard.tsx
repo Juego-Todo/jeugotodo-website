@@ -311,7 +311,7 @@ export function ProfileDashboard({
             ) : isTicketsWorkspace ? (
               <OpsBrandHeader subtitle="Event ticket purchases" title="Juego Todo Tickets" />
             ) : isMembersWorkspace && canAccessOpsTabs ? (
-              <OpsBrandHeader subtitle="Member directory and account tags" title="Juego Todo Members" />
+              <OpsBrandHeader subtitle="Everyone with a login, by user type" title="Juego Todo Users" />
             ) : isLicensesWorkspace && canAccessOpsTabs ? (
               <OpsBrandHeader subtitle="Approvals and membership applications" title="Juego Todo Licenses" />
             ) : isLatayanologyWorkspace && canAccessOpsTabs ? (
