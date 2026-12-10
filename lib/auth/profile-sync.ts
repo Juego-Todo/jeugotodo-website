@@ -59,7 +59,12 @@ export function buildProfileUpsertFromRegisterInput(userId: string, email: strin
 export function buildProfileUpsertFromAuthUser(user: User) {
   const metadata = user.user_metadata ?? {};
   const email = user.email?.trim().toLowerCase() ?? "";
-  const fullName = typeof metadata.full_name === "string" ? metadata.full_name : "";
+  const fullName =
+    typeof metadata.full_name === "string"
+      ? metadata.full_name
+      : typeof metadata.name === "string"
+        ? metadata.name
+        : "";
   const usernameRaw = typeof metadata.username === "string" ? metadata.username.trim() : "";
   let username = deriveUsernameSeed(email, fullName);
 
@@ -90,13 +95,15 @@ export function buildProfileUpsertFromAuthUser(user: User) {
 export async function upsertProfileFromAuthUser(
   user: User,
   authenticatedClient?: Awaited<ReturnType<typeof import("@/lib/supabase/server").createSupabaseServerClient>>,
+  options: { onlyIfMissing?: boolean } = {},
 ) {
   const payload = buildProfileUpsertFromAuthUser(user);
+  const upsertOptions = { onConflict: "id", ignoreDuplicates: Boolean(options.onlyIfMissing) };
   const { createSupabaseServiceClient } = await import("@/lib/supabase/service");
   const serviceClient = createSupabaseServiceClient();
 
   if (serviceClient) {
-    const { error } = await serviceClient.from("profiles").upsert(payload, { onConflict: "id" });
+    const { error } = await serviceClient.from("profiles").upsert(payload, upsertOptions);
     if (error) {
       throw new Error(error.message);
     }
@@ -104,7 +111,7 @@ export async function upsertProfileFromAuthUser(
   }
 
   if (authenticatedClient) {
-    const { error } = await authenticatedClient.from("profiles").upsert(payload, { onConflict: "id" });
+    const { error } = await authenticatedClient.from("profiles").upsert(payload, upsertOptions);
     if (error) {
       throw new Error(error.message);
     }
@@ -113,7 +120,7 @@ export async function upsertProfileFromAuthUser(
 
   const { createSupabaseBrowserClient } = await import("@/lib/supabase/client");
   const supabase = createSupabaseBrowserClient();
-  const { error } = await supabase.from("profiles").upsert(payload, { onConflict: "id" });
+  const { error } = await supabase.from("profiles").upsert(payload, upsertOptions);
 
   if (error) {
     throw new Error(error.message);

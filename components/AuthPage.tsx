@@ -3,6 +3,7 @@
 import { ArrowRight, Check, Eye, EyeOff, Loader2, X } from "lucide-react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
+import { GoogleAuthButton } from "@/components/auth/GoogleAuthButton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MotionSection } from "@/components/MotionSection";
 import { PageNavigation } from "@/components/PageNavigation";
@@ -643,6 +644,10 @@ export function AuthPage() {
                 <p className="mt-2 text-sm leading-6 text-zinc-400 sm:text-[0.95rem]">{description}</p>
               ) : null}
             </div>
+
+            {mode === "login" || (mode === "register" && registerStep === 1) ? (
+              <GoogleAuthButton intent={mode === "register" ? "register" : "login"} nextPath={nextPath} />
+            ) : null}
 
             <form className="mt-8" onSubmit={handleSubmit}>
               {mode === "register" ? (

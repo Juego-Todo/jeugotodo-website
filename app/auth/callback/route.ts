@@ -54,7 +54,8 @@ export async function GET(request: Request) {
 
       if (user) {
         await withTimeout(
-          upsertProfileFromAuthUser(user, supabase),
+          // Create the profile on first sign-in (e.g. Google); never overwrite an existing one.
+          upsertProfileFromAuthUser(user, supabase, { onlyIfMissing: true }),
           8000,
           "Profile synchronization timed out.",
         ).catch(() => undefined);
