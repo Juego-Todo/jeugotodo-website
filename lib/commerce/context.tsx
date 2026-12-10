@@ -213,9 +213,26 @@ export function CommerceProvider({ children }: { children: ReactNode }) {
         membershipTier: userData.membershipTier,
         juegoTodoMember,
         promoCode: checkoutDraft.promoCode,
+        validatedPromo:
+          checkoutDraft.promoCode && checkoutDraft.promoDiscountPercent
+            ? {
+                code: checkoutDraft.promoCode,
+                discountPercent: checkoutDraft.promoDiscountPercent,
+                label: checkoutDraft.promoLabel,
+              }
+            : null,
         userId: user?.id,
       }),
-    [cart, user?.accountType, user?.id, userData.membershipTier, juegoTodoMember, checkoutDraft.promoCode],
+    [
+      cart,
+      user?.accountType,
+      user?.id,
+      userData.membershipTier,
+      juegoTodoMember,
+      checkoutDraft.promoCode,
+      checkoutDraft.promoDiscountPercent,
+      checkoutDraft.promoLabel,
+    ],
   );
 
   const cartCount = totals.itemCount;

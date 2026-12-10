@@ -133,6 +133,8 @@ export function calculateLineItems(
     userId?: string | null;
     /** Active Juego Todo Membership: 10% off (replaces the smaller shop-tier discount). */
     juegoTodoMember?: boolean;
+    /** A code the server already accepted (database codes the browser can't check itself). */
+    validatedPromo?: { code: string; discountPercent: number; label?: string } | null;
     resolveProduct?: (slug: string) => ReturnType<typeof resolveCartProduct>;
   },
 ) {
@@ -181,7 +183,16 @@ export function calculateLineItems(
   const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0);
 
   let promoDiscount = 0;
-  const resolvedPromo = resolvePromoCode(options?.promoCode, options);
+  const validated = options?.validatedPromo;
+  const resolvedPromo =
+    validated && options?.promoCode?.trim().toUpperCase() === validated.code
+      ? {
+          ok: true as const,
+          code: validated.code,
+          discountPercent: validated.discountPercent,
+          label: validated.label ?? `${validated.discountPercent}% off`,
+        }
+      : resolvePromoCode(options?.promoCode, options);
 
   if (resolvedPromo?.ok) {
     promoDiscount = Math.round(subtotal * (resolvedPromo.discountPercent / 100));

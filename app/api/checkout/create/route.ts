@@ -24,6 +24,9 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 
+/** PayMongo refuses checkouts below ₱20. */
+const PAYMONGO_MINIMUM_PHP = 20;
+
 type CheckoutRequestBody = {
   cart?: CartItem[];
   address?: ShippingAddress;
@@ -108,6 +111,14 @@ export async function POST(request: NextRequest) {
   }
 
   const totals = applyFulfillment(pricedTotals, fulfillment);
+  if (totals.total < PAYMONGO_MINIMUM_PHP) {
+    return NextResponse.json(
+      {
+        error: `Online payments must be at least ₱${PAYMONGO_MINIMUM_PHP}. Choose Cash on Pickup, or add another item.`,
+      },
+      { status: 400 },
+    );
+  }
   const shipsSomething = needsShippingAddress(totals.physicalItemCount, fulfillment);
   if (shipsSomething && (!body.address?.line1 || !body.address.fullName)) {
     return NextResponse.json({ error: "Shipping address is required." }, { status: 400 });

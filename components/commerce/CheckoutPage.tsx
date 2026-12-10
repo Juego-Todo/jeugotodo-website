@@ -21,7 +21,8 @@ import {
   type Fulfillment,
 } from "@/lib/commerce/checkout-flow";
 import { useCommerce } from "@/lib/commerce/context";
-import { formatCurrency, resolvePromoCode } from "@/lib/commerce/pricing";
+import { formatCurrency } from "@/lib/commerce/pricing";
+import { checkPromoCode } from "@/lib/commerce/promo-client";
 import type { PaymentMethod, ShippingAddress } from "@/lib/commerce/types";
 
 const CHECKOUT_PATH = "/checkout";
@@ -53,6 +54,7 @@ export function CheckoutPage() {
   const [requestedFulfillment, setRequestedFulfillment] = useState<Fulfillment>(checkoutDraft.fulfillment ?? "ship");
   const [promoInput, setPromoInput] = useState(checkoutDraft.promoCode ?? "");
   const [promoError, setPromoError] = useState<string | null>(null);
+  const [promoChecking, setPromoChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -102,37 +104,42 @@ export function CheckoutPage() {
     rememberDraft({ fulfillment: next });
   }
 
-  function applyPromo() {
+  async function applyPromo() {
     const code = promoInput.trim().toUpperCase();
     if (!code) {
-      setPromoError(null);
-      rememberDraft({ promoCode: undefined });
+      removePromo();
       return;
     }
-    const promo = resolvePromoCode(code, {
+    setPromoChecking(true);
+    const result = await checkPromoCode(code, {
       accountType: user?.accountType,
       membershipTier: userData.membershipTier,
       userId: user?.id,
     });
-    if (!promo?.ok) {
-      setPromoError(promo?.error ?? "Invalid promo code.");
+    setPromoChecking(false);
+    if (!result.ok) {
+      setPromoError(result.error);
       return;
     }
     setPromoError(null);
-    setPromoInput(promo.code);
-    rememberDraft({ promoCode: promo.code });
+    setPromoInput(result.draft.promoCode ?? code);
+    rememberDraft(result.draft);
   }
 
   function removePromo() {
     setPromoInput("");
     setPromoError(null);
-    rememberDraft({ promoCode: undefined });
+    rememberDraft({ promoCode: undefined, promoDiscountPercent: undefined, promoLabel: undefined });
   }
 
   async function handlePay() {
     if (submitting) return;
     if (shipsSomething && (!savedAddress || !addressComplete)) {
       setError("Add a shipping address, or choose pick up.");
+      return;
+    }
+    if (isOnlinePaymentMethod(method) && totals.total < 20) {
+      setError("Online payments must be at least ₱20. Choose Cash on Pickup, or add another item.");
       return;
     }
 
@@ -366,7 +373,7 @@ export function CheckoutPage() {
                     id="checkout-promo"
                     onChange={(event) => setPromoInput(event.target.value)}
                     onKeyDown={(event) => {
-                      if (event.key === "Enter") applyPromo();
+                      if (event.key === "Enter") void applyPromo();
                     }}
                     placeholder="Enter code"
                     value={promoInput}
@@ -383,10 +390,11 @@ export function CheckoutPage() {
                     ) : (
                       <button
                         className="h-full rounded-full border border-white/15 px-5 uppercase text-white transition hover:border-red-500/40 hover:bg-white/5"
-                        onClick={applyPromo}
+                        disabled={promoChecking}
+                        onClick={() => void applyPromo()}
                         type="button"
                       >
-                        Apply
+                        {promoChecking ? "Checking…" : "Apply"}
                       </button>
                     )}
                   </span>

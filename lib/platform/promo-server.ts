@@ -22,6 +22,17 @@ export async function validatePromoCodeServer(code: string, userId: string | nul
   const { data, error } = await service.from("promo_codes").select("*").eq("code", normalized).maybeSingle();
   if (error) return { invalid: true as const, reason: error.message };
   if (!data) return { invalid: true as const, reason: "Promo code not found." };
+  if (data.expires_at && new Date(data.expires_at) < new Date()) {
+    return { invalid: true as const, reason: "Promo code expired." };
+  }
+  if (data.reusable) {
+    return {
+      invalid: false as const,
+      discountPercent: Number(data.discount_percent) || 10,
+      code: normalized,
+      label: data.label || `${Number(data.discount_percent)}% off`,
+    };
+  }
   if (data.redeemed) return { invalid: true as const, reason: "Promo code already used." };
   if (data.user_id && userId && data.user_id !== userId) {
     return { invalid: true as const, reason: "Promo code is not assigned to this account." };
@@ -34,6 +45,7 @@ export async function validatePromoCodeServer(code: string, userId: string | nul
     invalid: false as const,
     discountPercent: Number(data.discount_percent) || 10,
     code: normalized,
+    label: data.label || undefined,
   };
 }
 
@@ -43,6 +55,15 @@ export async function redeemPromoCodeServer(code: string, userId: string, orderI
   if (!service) return false;
 
   const normalized = code.trim().toUpperCase();
+
+  // Shared codes are never used up.
+  const { data: shared } = await service
+    .from("promo_codes")
+    .select("reusable")
+    .eq("code", normalized)
+    .maybeSingle();
+  if (shared?.reusable) return true;
+
   const { data, error } = await service
     .from("promo_codes")
     .update({
