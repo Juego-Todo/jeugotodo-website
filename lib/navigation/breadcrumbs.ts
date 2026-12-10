@@ -63,9 +63,8 @@ const STATIC_PAGE_LABELS: Record<string, string> = {
   "/profile": "Profile",
   "/register-for-license": "Register for a License",
   "/cart": "Cart",
-  "/checkout/shipping": "Checkout — Shipping",
-  "/checkout/payment": "Checkout — Payment",
-  "/checkout/review": "Checkout — Review",
+  "/checkout": "Checkout",
+  "/checkout/shipping": "Checkout — Shipping Address",
   "/admin": "Admin Dashboard",
   "/admin/license-approvals": "License Approvals",
   "/orders": "Order History",
@@ -203,14 +202,11 @@ export function resolveBackNavigation(pathname: string) {
   }
 
   if (segments[0] === "checkout") {
-    if (segments[1] === "review") {
-      return { label: "Back to Payment", href: "/checkout/payment" };
-    }
-    if (segments[1] === "payment") {
-      return { label: "Back to Shipping", href: "/checkout/shipping" };
+    if (segments.length === 1) {
+      return { label: "Back to Cart", href: "/cart" };
     }
     if (segments[1] === "shipping") {
-      return { label: "Back to Cart", href: "/cart" };
+      return { label: "Back to Checkout", href: "/checkout" };
     }
     if (segments[1] === "confirmation") {
       return { label: "Back to Orders", href: "/orders" };

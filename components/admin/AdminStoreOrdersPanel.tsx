@@ -342,8 +342,17 @@ export function AdminStoreOrdersPanel({
                       {orderStatusLabels[order.status]}
                     </p>
                     <p className="mt-1 text-xs text-amber-200/90">
-                      Payment: {paymentStatusLabels[order.payment.status]}
+                      Payment:{" "}
+                      {order.payment.expiredAt ? "Expired (not paid in 1 hour)" : paymentStatusLabels[order.payment.status]}
                     </p>
+                    {order.payment.lastFailure && order.payment.status !== "approved" ? (
+                      <p className="mt-1 max-w-xs text-xs text-red-300 lg:ml-auto">
+                        Last attempt failed: {order.payment.lastFailure.reason}
+                      </p>
+                    ) : null}
+                    {order.shippingAddress?.id === "pickup" ? (
+                      <p className="mt-1 text-xs text-zinc-400">Pickup order</p>
+                    ) : null}
                   </div>
                 </div>
 

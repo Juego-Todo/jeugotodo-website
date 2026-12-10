@@ -61,9 +61,9 @@ function CartPageContent() {
     setCheckoutLoading(true);
     window.setTimeout(() => {
       if (!user) {
-        router.push(getCheckoutAuthHref("/checkout/shipping"));
+        router.push(getCheckoutAuthHref("/checkout"));
       } else {
-        router.push("/checkout/shipping");
+        router.push("/checkout");
       }
       setCheckoutLoading(false);
     }, 350);

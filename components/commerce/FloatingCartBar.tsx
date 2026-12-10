@@ -35,10 +35,10 @@ export function FloatingCartBar() {
 
   function goCheckout() {
     if (!user) {
-      router.push(getCheckoutAuthHref("/checkout/shipping"));
+      router.push(getCheckoutAuthHref("/checkout"));
       return;
     }
-    router.push("/checkout/shipping");
+    router.push("/checkout");
   }
 
   return (

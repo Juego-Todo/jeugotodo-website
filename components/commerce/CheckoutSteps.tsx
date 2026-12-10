@@ -1,58 +1,49 @@
 "use client";
 
+import { Check } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useAuth } from "@/lib/auth/context";
-import { getCheckoutAuthHref } from "@/lib/commerce/checkout-auth";
 
 const steps = [
   { label: "Cart", href: "/cart" },
-  { label: "Account", href: getCheckoutAuthHref("/checkout/shipping") },
-  { label: "Verification", href: "/profile" },
-  { label: "Shipping", href: "/checkout/shipping" },
-  { label: "Payment", href: "/checkout/payment" },
-  { label: "Review", href: "/checkout/review" },
-];
+  { label: "Checkout", href: "/checkout" },
+  { label: "Pay", href: null },
+  { label: "Done", href: null },
+] as const;
 
-export function CheckoutSteps() {
+/** Cart → Checkout (delivery, payment, total on one page) → PayMongo → Done. */
+export function CheckoutSteps({ current }: { current?: 0 | 1 | 2 | 3 }) {
   const pathname = usePathname();
-  const { user } = useAuth();
-
-  const activeIndex = (() => {
-    if (pathname.startsWith("/checkout/review")) return 5;
-    if (pathname.startsWith("/checkout/payment")) return 4;
-    if (pathname.startsWith("/checkout/shipping")) return 3;
-    if (pathname.startsWith("/profile")) return 2;
-    if (pathname.startsWith("/login")) return 1;
-    if (pathname.startsWith("/cart")) return 0;
-    return 0;
-  })();
+  const activeIndex =
+    current ?? (pathname.startsWith("/checkout/confirmation") ? 3 : pathname.startsWith("/checkout") ? 1 : 0);
 
   return (
-    <ol className="mb-8 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <ol className="mb-8 mt-5 flex gap-2 overflow-x-auto pb-1 text-[0.6rem] font-black uppercase tracking-[0.14em] [-ms-overflow-style:none] [scrollbar-width:none] sm:text-[0.62rem] [&::-webkit-scrollbar]:hidden">
       {steps.map((step, index) => {
-        const completed = user ? index < activeIndex : index < activeIndex && index !== 1;
-        const current = index === activeIndex;
-        const reachable = user || index <= 1;
+        const completed = index < activeIndex;
+        const isCurrent = index === activeIndex;
+        const className = `inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 transition sm:px-4 ${
+          isCurrent
+            ? "bg-red-600 text-white"
+            : completed
+              ? "border border-red-500/30 bg-red-500/10 text-red-200"
+              : "border border-white/10 text-zinc-500"
+        }`;
+        const content = (
+          <>
+            {index + 1} ·{completed ? <Check size={11} aria-hidden /> : null} {step.label}
+          </>
+        );
 
         return (
-          <li className="shrink-0" key={step.href}>
-            {reachable ? (
-              <Link
-                className={`inline-flex rounded-full px-3 py-2 text-[0.58rem] font-black uppercase tracking-[0.14em] transition sm:px-4 sm:text-[0.62rem] ${
-                  current
-                    ? "bg-red-600 text-white"
-                    : completed
-                      ? "border border-red-500/30 bg-red-500/10 text-red-200"
-                      : "border border-white/10 text-zinc-500"
-                }`}
-                href={step.href}
-              >
-                {index + 1}. {step.label}
+          <li className="shrink-0" key={step.label}>
+            {step.href && completed ? (
+              <Link className={className} href={step.href}>
+                {content}
               </Link>
             ) : (
-              <span className="inline-flex rounded-full border border-white/10 px-3 py-2 text-[0.58rem] font-black uppercase tracking-[0.14em] text-zinc-600 sm:px-4">
-                {index + 1}. {step.label}
+              <span aria-current={isCurrent ? "step" : undefined} className={className}>
+                {content}
               </span>
             )}
           </li>

@@ -3,6 +3,7 @@ import type { OrderPayment } from "@/lib/commerce/types";
 import { PRO_CHECKOUT_TYPE } from "@/data/pro-membership";
 import { verifyPayMongoWebhookSignature } from "@/lib/paymongo/client";
 import {
+  extractFailureReason,
   extractPaidAmount,
   isWebhookTimestampFresh,
   paidAmountMatchesOrder,
@@ -25,6 +26,9 @@ type PayMongoWebhookEvent = {
           payments?: { id?: string; attributes?: { amount?: number | null; currency?: string | null } }[] | null;
           payment_intent_id?: string | null;
           status?: string;
+          failed_message?: string | null;
+          failed_code?: string | null;
+          source?: { type?: string | null } | null;
         };
       };
     };
@@ -132,6 +136,56 @@ async function markOrderPaid(input: {
   return { ok: true, userId: orderRow.user_id, isProCheckout };
 }
 
+/**
+ * Record a failed attempt on the order so staff can see why it is stuck. The
+ * order stays pending: the buyer can still retry on PayMongo's page.
+ */
+async function recordPaymentFailure(input: {
+  orderId?: string;
+  paymentIntentId?: string | null;
+  paymongoPaymentId?: string;
+  reason: string;
+}): Promise<{ ok: boolean; error?: string; skipped?: string }> {
+  const supabase = createSupabaseServiceClient();
+  if (!supabase) {
+    return { ok: false, error: "SUPABASE_SERVICE_ROLE_KEY is not configured." };
+  }
+
+  let query = supabase.from("orders").select("id, user_id, order_number, payment").limit(1);
+  if (input.orderId) {
+    query = query.eq("id", input.orderId);
+  } else if (input.paymentIntentId) {
+    query = query.eq("payment->>paymongoPaymentIntentId", input.paymentIntentId);
+  } else {
+    return { ok: true, skipped: "no order reference" };
+  }
+
+  const { data, error } = await query.maybeSingle();
+  if (error) return { ok: false, error: error.message };
+  if (!data) return { ok: true, skipped: "order not found" };
+
+  const existing = data.payment as OrderPayment;
+  if (existing.status === "approved") return { ok: true, skipped: "already paid" };
+
+  const payment: OrderPayment = {
+    ...existing,
+    lastFailure: {
+      at: new Date().toISOString(),
+      reason: input.reason,
+      paymongoPaymentId: input.paymongoPaymentId,
+    },
+  };
+  const { error: updateError } = await supabase.from("orders").update({ payment }).eq("id", data.id);
+  if (updateError) return { ok: false, error: updateError.message };
+
+  await supabase.from("notifications").insert({
+    user_id: data.user_id,
+    title: "Payment Didn't Go Through",
+    body: `Payment for order ${data.order_number} failed (${input.reason}). Your order is saved — you can try again or use another method.`,
+  });
+  return { ok: true };
+}
+
 export async function POST(request: NextRequest) {
   if (!getPayMongoWebhookSecret()) {
     return NextResponse.json({ error: "Webhook secret not configured." }, { status: 503 });
@@ -195,6 +249,19 @@ export async function POST(request: NextRequest) {
       }
 
       return NextResponse.json({ received: true, pro: Boolean(result.isProCheckout) });
+    }
+
+    case "payment.failed": {
+      const result = await recordPaymentFailure({
+        orderId,
+        paymentIntentId: resource?.attributes?.payment_intent_id,
+        paymongoPaymentId: resource?.id,
+        reason: extractFailureReason(resource?.attributes),
+      });
+      if (!result.ok) {
+        return NextResponse.json({ error: result.error }, { status: 500 });
+      }
+      return NextResponse.json({ received: true, failureRecorded: !result.skipped, skipped: result.skipped });
     }
 
     default:

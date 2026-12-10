@@ -29,10 +29,10 @@ export function ProductActions({ product, variantSelections }: ProductActionsPro
 
     addToCart(product.slug, 1, { variantSelections });
     if (!user) {
-      router.push(getCheckoutAuthHref("/checkout/shipping"));
+      router.push(getCheckoutAuthHref("/checkout"));
       return;
     }
-    router.push("/checkout/shipping");
+    router.push("/checkout");
   }
 
   function handleWishlist() {

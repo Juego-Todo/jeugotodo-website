@@ -91,7 +91,12 @@ type CommerceContextValue = {
   updateUserCommerceProfile: (input: Partial<Pick<UserCommerceData, "phone" | "country" | "membershipTier">>) => void;
   saveAddress: (address: Omit<ShippingAddress, "id"> & { id?: string }) => ShippingAddress;
   deleteAddress: (addressId: string) => void;
-  placeOrder: (paymentMethod: PaymentMethod, address: ShippingAddress, promoCode?: string) => Promise<Order>;
+  placeOrder: (
+    paymentMethod: PaymentMethod,
+    address: ShippingAddress,
+    promoCode?: string,
+    fulfillment?: "ship" | "pickup",
+  ) => Promise<Order>;
   markNotificationRead: (notificationId: string) => void;
   adminApprovePayment: (orderId: string) => Promise<Order>;
   adminUpdateOrderStatus: (orderId: string, status: OrderStatus, trackingNumber?: string) => Promise<Order>;
@@ -450,7 +455,12 @@ export function CommerceProvider({ children }: { children: ReactNode }) {
   );
 
   const placeOrder = useCallback(
-    async (paymentMethod: PaymentMethod, address: ShippingAddress, promoCode?: string) => {
+    async (
+      paymentMethod: PaymentMethod,
+      address: ShippingAddress,
+      promoCode?: string,
+      fulfillment?: "ship" | "pickup",
+    ) => {
       if (!user) {
         throw new Error("You must be signed in to place an order.");
       }
@@ -466,6 +476,7 @@ export function CommerceProvider({ children }: { children: ReactNode }) {
         accountType: user.accountType,
         membershipTier: userData.membershipTier,
         promoCode: appliedPromo,
+        fulfillment,
       });
 
       if (appliedPromo && order.promoCode) {

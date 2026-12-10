@@ -23,6 +23,7 @@ export type PaymentMethod =
   | "maya"
   | "credit_card"
   | "bank_transfer"
+  | "qrph"
   | "cash_pickup";
 
 export type PaymentStatus = "pending" | "awaiting_verification" | "approved" | "rejected";
@@ -88,6 +89,11 @@ export type OrderPayment = {
   paymongoPaymentId?: string;
   /** Hosted PayMongo checkout URL — lets the buyer resume an unpaid checkout. */
   checkoutUrl?: string;
+  paymongoPaymentIntentId?: string;
+  /** Most recent failed attempt reported by PayMongo (the buyer may still retry). */
+  lastFailure?: { at: string; reason: string; paymongoPaymentId?: string };
+  /** Set when an unpaid checkout was released after it timed out. */
+  expiredAt?: string;
 };
 
 export type Order = {
@@ -113,6 +119,7 @@ export type Order = {
 
 export type CheckoutDraft = {
   addressId?: string;
+  fulfillment?: "ship" | "pickup";
   paymentMethod?: PaymentMethod;
   promoCode?: string;
 };
@@ -149,7 +156,8 @@ export const paymentMethodLabels: Record<PaymentMethod, string> = {
   gcash: "GCash",
   maya: "Maya",
   credit_card: "Credit Card",
-  bank_transfer: "Bank Transfer",
+  bank_transfer: "Online Banking",
+  qrph: "QR Ph",
   cash_pickup: "Cash on Pickup",
 };
 

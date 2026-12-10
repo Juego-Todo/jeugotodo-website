@@ -33,11 +33,16 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   async redirects() {
-    return MERGED_FIGHTER_SLUGS.map(([from, to]) => ({
-      source: `/latayanology/fighters/${from}`,
-      destination: `/latayanology/fighters/${to}`,
-      permanent: true,
-    }));
+    return [
+      ...MERGED_FIGHTER_SLUGS.map(([from, to]) => ({
+        source: `/latayanology/fighters/${from}`,
+        destination: `/latayanology/fighters/${to}`,
+        permanent: true,
+      })),
+      // Payment and review are now one checkout page.
+      { source: "/checkout/payment", destination: "/checkout", permanent: false },
+      { source: "/checkout/review", destination: "/checkout", permanent: false },
+    ];
   },
   images: {
     formats: ["image/avif", "image/webp"],

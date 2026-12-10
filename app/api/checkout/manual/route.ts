@@ -14,18 +14,25 @@ import type {
   PaymentMethod,
   ShippingAddress,
 } from "@/lib/commerce/types";
+import {
+  applyFulfillment,
+  needsShippingAddress,
+  nonShippingAddress,
+  resolveFulfillment,
+} from "@/lib/commerce/checkout-flow";
 import { redeemPromoCodeServer } from "@/lib/platform/promo-server";
 import { requireAuthenticatedUser } from "@/lib/membership/auth";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import type { OrderRow } from "@/lib/supabase/types";
 
-const MANUAL_METHODS: PaymentMethod[] = ["gcash", "maya", "credit_card", "bank_transfer", "cash_pickup"];
+const MANUAL_METHODS: PaymentMethod[] = ["gcash", "maya", "credit_card", "bank_transfer", "qrph", "cash_pickup"];
 
 type ManualCheckoutBody = {
   cart?: CartItem[];
   address?: ShippingAddress;
   paymentMethod?: PaymentMethod;
   promoCode?: string;
+  fulfillment?: "ship" | "pickup";
 };
 
 /**
@@ -51,13 +58,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const { cart, address, paymentMethod, promoCode } = body;
+  const { cart, paymentMethod, promoCode } = body;
+  const fulfillment = resolveFulfillment(body.fulfillment, paymentMethod);
   const cartError = validateCartInput(cart);
   if (cartError || !Array.isArray(cart)) {
     return NextResponse.json({ error: cartError ?? "Cart is empty." }, { status: 400 });
-  }
-  if (!address?.line1 || !address.fullName) {
-    return NextResponse.json({ error: "Shipping address is required." }, { status: 400 });
   }
   if (!paymentMethod || !MANUAL_METHODS.includes(paymentMethod)) {
     return NextResponse.json({ error: "Unsupported payment method." }, { status: 400 });
@@ -65,7 +70,7 @@ export async function POST(request: NextRequest) {
 
   const { data: profile } = await auth.supabase
     .from("profiles")
-    .select("full_name, email, account_type, membership_tier")
+    .select("full_name, email, account_type, membership_tier, phone")
     .eq("id", auth.user.id)
     .maybeSingle();
 
@@ -74,7 +79,7 @@ export async function POST(request: NextRequest) {
   const userEmail = profile?.email ?? auth.user.email ?? "";
   const userName = profile?.full_name ?? userEmail;
 
-  const totals = await calculateLineItemsServer(cart, {
+  const pricedTotals = await calculateLineItemsServer(cart, {
     accountType,
     membershipTier,
     juegoTodoMember: await userHasActiveProMembership(auth.user.id),
@@ -82,12 +87,25 @@ export async function POST(request: NextRequest) {
     userId: auth.user.id,
   });
 
-  if ("promoError" in totals && totals.promoError) {
-    return NextResponse.json({ error: totals.promoError }, { status: 400 });
+  if ("promoError" in pricedTotals && pricedTotals.promoError) {
+    return NextResponse.json({ error: pricedTotals.promoError }, { status: 400 });
   }
-  if (totals.items.length === 0) {
+  if (pricedTotals.items.length === 0) {
     return NextResponse.json({ error: "Cart items are no longer available." }, { status: 400 });
   }
+
+  const totals = applyFulfillment(pricedTotals, fulfillment);
+  const shipsSomething = needsShippingAddress(totals.physicalItemCount, fulfillment);
+  if (shipsSomething && (!body.address?.line1 || !body.address.fullName)) {
+    return NextResponse.json({ error: "Shipping address is required." }, { status: 400 });
+  }
+  const address: ShippingAddress =
+    shipsSomething && body.address
+      ? body.address
+      : nonShippingAddress(
+          { fullName: body.address?.fullName || userName, phone: body.address?.phone || profile?.phone },
+          fulfillment,
+        );
 
   const orderId = randomUUID();
   const orderNumber = generateOrderNumber("JT-ORD");

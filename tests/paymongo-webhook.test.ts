@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  extractFailureReason,
   extractPaidAmount,
   isWebhookTimestampFresh,
   paidAmountMatchesOrder,
@@ -53,4 +54,13 @@ test("amount must equal order total in centavos and be PHP", () => {
   assert.equal(paidAmountMatchesOrder({ amountCentavos: 100, currency: "PHP" }, 1999), false);
   assert.equal(paidAmountMatchesOrder({ amountCentavos: 199900, currency: "USD" }, 1999), false);
   assert.equal(paidAmountMatchesOrder({ amountCentavos: 199950, currency: "PHP" }, 1999.5), true);
+});
+
+test("failure reason prefers PayMongo's message and names the method", () => {
+  assert.equal(
+    extractFailureReason({ failed_message: "Insufficient funds", source: { type: "gcash" } }),
+    "Insufficient funds (gcash)",
+  );
+  assert.equal(extractFailureReason({ failed_code: "card_expired" }), "card expired");
+  assert.equal(extractFailureReason(null), "Payment failed");
 });

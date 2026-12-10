@@ -193,6 +193,7 @@ export async function createOrder(input: {
   accountType: AccountType;
   membershipTier: MembershipTier;
   promoCode?: string;
+  fulfillment?: "ship" | "pickup";
 }): Promise<Order> {
   if (isSupabaseConfigured()) {
     const order = await createSupabaseOrder(input);
