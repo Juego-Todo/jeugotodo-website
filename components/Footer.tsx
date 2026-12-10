@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/BrandLogo";
+import { FooterHeightVar } from "@/components/FooterHeightVar";
 import { footerLegalLinks, socialLinks } from "@/data/site";
 
 /** High-value destinations only — avoids duplicating the full navbar sitemap. */
@@ -68,7 +69,8 @@ function SocialRow({ className = "" }: { className?: string }) {
 
 export function Footer() {
   return (
-    <footer className="relative mt-auto border-t border-white/[0.08] bg-[#050505] lg:sticky lg:bottom-0 lg:z-30">
+    <footer id="site-footer" className="relative mt-auto border-t border-white/[0.08] bg-[#050505] lg:sticky lg:bottom-0 lg:z-30">
+      <FooterHeightVar targetId="site-footer" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#FF1010]/70 to-transparent" aria-hidden />
 
       <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-6 lg:px-8">

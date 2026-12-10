@@ -36,7 +36,7 @@ export function StickyPurchaseBar({ product, observeId, variantSelections }: Sti
 
   return (
     <div
-      className={`fixed inset-x-0 bottom-0 z-50 border-t border-white/[0.06] bg-[#050505]/95 backdrop-blur-md transition-transform duration-300 ${
+      className={`fixed inset-x-0 bottom-0 z-50 lg:bottom-[var(--site-footer-h,0px)] border-t border-white/[0.06] bg-[#050505]/95 backdrop-blur-md transition-transform duration-300 ${
         visible ? "translate-y-0" : "translate-y-full"
       }`}
     >

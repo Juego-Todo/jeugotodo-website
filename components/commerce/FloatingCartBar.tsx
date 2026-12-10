@@ -47,7 +47,7 @@ export function FloatingCartBar() {
         <motion.aside
           animate={{ opacity: 1, y: 0, scale: 1 }}
           aria-label="Shopping cart summary"
-          className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[54] w-[min(100vw-2rem,22rem)]"
+          className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[54] w-[min(100vw-2rem,22rem)] lg:bottom-[calc(var(--site-footer-h,0px)+1rem)]"
           exit={{ opacity: 0, y: 16, scale: 0.96 }}
           initial={{ opacity: 0, y: 20, scale: 0.96 }}
           transition={{ type: "spring", damping: 26, stiffness: 320 }}
@@ -74,7 +74,8 @@ export function FloatingCartBar() {
               </div>
             )}
 
-            <div className="flex items-center gap-3 p-3">
+            {/* Buttons inherit their font from the parent site-wide, so the checkout text size is set here. */}
+            <div className="flex items-center gap-3 p-3 text-[0.7rem] font-black">
               <button
                 aria-label={`Open cart, ${cartCount} items`}
                 className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-black/50 text-white transition hover:border-[#FF1010]/40"
