@@ -41,7 +41,7 @@ export async function fetchPlatformReportSnapshot(): Promise<PlatformReportSnaps
     service.from("inquiries").select("id", { count: "exact", head: true }).eq("status", "new"),
     service.from("license_applications").select("id", { count: "exact", head: true }).in("status", ["pending", "needs_info"]),
     service.from("license_applications").select("id", { count: "exact", head: true }).neq("application_status", "COMPLETED"),
-    service.from("orders").select("id", { count: "exact", head: true }).eq("status", "pending_verification"),
+    service.from("orders").select("id", { count: "exact", head: true }).eq("status", "pending"),
     service.from("competition_entries").select("id", { count: "exact", head: true }).eq("status", "submitted"),
     service.from("member_documents").select("id", { count: "exact", head: true }).eq("status", "pending"),
     service.from("calendar_events").select("id", { count: "exact", head: true }).eq("published", true),
