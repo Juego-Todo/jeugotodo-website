@@ -16,7 +16,7 @@ export default function ProPage() {
     <Suspense
       fallback={
         <main className="px-4 pb-20 pt-24 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-5xl text-sm text-zinc-500">Loading Pro membership…</div>
+          <div className="mx-auto max-w-5xl text-sm text-zinc-500">Loading membership…</div>
         </main>
       }
     >

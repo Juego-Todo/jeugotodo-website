@@ -9,7 +9,7 @@ export function ProGate({
   loading = false,
   children,
   title = "Juego Todo Membership required",
-  description = "An active Pro membership unlocks the License Center and role credential applications.",
+  description = "An active Juego Todo Membership unlocks the License Center and role credential applications.",
 }: {
   entitled: boolean;
   loading?: boolean;
@@ -20,7 +20,7 @@ export function ProGate({
   if (loading) {
     return (
       <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-10 text-center text-sm text-zinc-400">
-        Checking Pro membership…
+        Checking membership…
       </div>
     );
   }
@@ -40,7 +40,7 @@ export function ProGate({
         href={PRO_PAGE_PATH}
         className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full bg-[#FF1010] px-6 text-xs font-black uppercase tracking-[0.16em] text-white transition hover:bg-[#ff2a2a]"
       >
-        Become a Pro Member
+        Become a Member
       </Link>
     </div>
   );

@@ -31,3 +31,27 @@ export async function createSupabaseServerClient() {
     },
   });
 }
+
+/**
+ * Server client that acts as the user behind a bearer access token. Use it when
+ * a request is authenticated by an Authorization header instead of cookies, so
+ * RLS sees that user (auth.uid()) rather than the anonymous role.
+ */
+export function createSupabaseTokenClient(accessToken: string) {
+  if (!isSupabaseConfigured()) {
+    throw new Error("Supabase is not configured.");
+  }
+
+  return createServerClient<Database>(getSupabaseUrl(), getSupabaseAnonKey(), {
+    global: {
+      fetch: fetchSupabaseWithTimeout,
+      headers: { Authorization: `Bearer ${accessToken}` },
+    },
+    cookies: {
+      getAll() {
+        return [];
+      },
+      setAll() {},
+    },
+  });
+}

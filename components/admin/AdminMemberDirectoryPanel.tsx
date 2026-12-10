@@ -1278,7 +1278,7 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
 
         {proLoadError ? (
           <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.08] px-4 py-3 text-sm text-amber-50">
-            <p className="font-semibold">Unable to load Pro membership data.</p>
+            <p className="font-semibold">Unable to load membership data.</p>
             <p className="mt-1 text-amber-50/70">{proLoadError}</p>
             <button
               className="mt-2 rounded-lg border border-amber-300/25 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-amber-50"

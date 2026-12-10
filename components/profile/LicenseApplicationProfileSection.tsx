@@ -472,7 +472,7 @@ function LicenseOptionCard({
             ) : (
               <Link className={actionButtonClass("accent")} href={applyHref}>
                 {proRequired && optionKey !== "jt1_member"
-                  ? "Become a Pro Member"
+                  ? "Become a Member"
                   : "Start application"}
               </Link>
             )}

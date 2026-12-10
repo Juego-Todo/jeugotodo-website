@@ -3,7 +3,7 @@ import { consultationServices } from "@/data/consultations";
 import { rulebooks } from "@/data/rules";
 import { scheduledSeminars } from "@/data/seminars";
 import { shopProducts } from "@/data/shop";
-import { events, fighters, pageContent } from "@/data/site";
+import { events, pageContent } from "@/data/site";
 import { teams } from "@/data/teams";
 import { getCanonicalSiteUrl } from "@/lib/seo/config";
 
@@ -48,14 +48,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.95,
   }));
 
-  const fighterRoutes: MetadataRoute.Sitemap = fighters.map((fighter) => ({
-    url: `${base}/fighters/${fighter.slug}`,
-    lastModified: now,
-    changeFrequency: "weekly",
-    priority: 0.8,
-  }));
+  // Sample roster profiles in data/site are not served (public fighter pages
+  // come from approved licenses and imported fight records), so they are not listed.
+  const fighterRoutes: MetadataRoute.Sitemap = [];
 
-  const shopRoutes: MetadataRoute.Sitemap = shopProducts.map((product) => ({
+  const shopRoutes: MetadataRoute.Sitemap = shopProducts.filter((product) => product.slug !== "checkout-test").map((product) => ({
     url: `${base}/shop/${product.slug}`,
     lastModified: now,
     changeFrequency: "weekly",

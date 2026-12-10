@@ -12,6 +12,9 @@ export function FreeShippingBar({ totals, compact = false }: { totals: CartTotal
   const progress = Math.min(100, (eligibleSubtotal / FREE_SHIPPING_THRESHOLD) * 100);
   const qualified = remaining <= 0;
 
+  // Digital-only carts never pay shipping, so there's nothing to unlock.
+  if (totals.physicalItemCount === 0) return null;
+
   return (
     <div
       className={`rounded-2xl border border-white/10 bg-white/[0.03] ${compact ? "p-3" : "p-4"}`}
