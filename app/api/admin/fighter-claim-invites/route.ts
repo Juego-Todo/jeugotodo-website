@@ -9,6 +9,7 @@ import {
 import { isPlaceholderFighterEmail } from "@/lib/fight-records/provision-claim-account";
 import {
   listFighterRoster,
+  listLinkedFightersForUser,
   normalizeContactEmail,
   upsertFighterContactEmail,
 } from "@/lib/fight-records/contacts";
@@ -69,6 +70,13 @@ export async function GET(request: Request) {
     if (view === "roster") {
       const roster = await listFighterRoster(admin.serviceClient, url.searchParams.get("q") ?? "");
       return NextResponse.json({ roster });
+    }
+
+    if (view === "linked") {
+      const userId = url.searchParams.get("userId")?.trim() ?? "";
+      if (!userId) return NextResponse.json({ error: "userId is required." }, { status: 400 });
+      const fighters = await listLinkedFightersForUser(admin.serviceClient, userId);
+      return NextResponse.json({ fighters });
     }
 
     if (view === "fighters") {

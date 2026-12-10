@@ -146,3 +146,66 @@ export async function listFighterRoster(client: SupabaseClient, q = ""): Promise
     };
   });
 }
+
+export type LinkedFighterSummary = {
+  id: string;
+  slug: string;
+  displayName: string;
+  nickname: string;
+  gym: string;
+  weightClass: string;
+  wins: number;
+  losses: number;
+  draws: number;
+  bouts: number;
+};
+
+/** The fighter record(s) linked to a login, with a W-L-D tally, for admin views. */
+export async function listLinkedFightersForUser(
+  client: SupabaseClient,
+  userId: string,
+): Promise<LinkedFighterSummary[]> {
+  const db = client as AnyClient;
+  const { data: fighters, error } = await db
+    .from("fighters")
+    .select("id, slug, display_name, nickname, gym, weight_class")
+    .eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  const rows = (fighters ?? []) as Array<{
+    id: string;
+    slug: string;
+    display_name: string;
+    nickname: string | null;
+    gym: string | null;
+    weight_class: string | null;
+  }>;
+  if (rows.length === 0) return [];
+
+  const { data: parts, error: partsError } = await db
+    .from("bout_participants")
+    .select("fighter_id, result")
+    .in(
+      "fighter_id",
+      rows.map((row) => row.id),
+    );
+  if (partsError) throw new Error(partsError.message);
+
+  return rows.map((row) => {
+    const mine = ((parts ?? []) as Array<{ fighter_id: string; result: string | null }>).filter(
+      (part) => part.fighter_id === row.id,
+    );
+    const count = (value: string) => mine.filter((part) => (part.result ?? "").toLowerCase() === value).length;
+    return {
+      id: row.id,
+      slug: row.slug,
+      displayName: row.display_name,
+      nickname: row.nickname ?? "",
+      gym: row.gym ?? "",
+      weightClass: row.weight_class ?? "",
+      wins: count("win"),
+      losses: count("loss"),
+      draws: count("draw"),
+      bouts: mine.length,
+    };
+  });
+}
