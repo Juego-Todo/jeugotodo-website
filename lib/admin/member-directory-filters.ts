@@ -442,10 +442,10 @@ export function activeFilterChips(filters: MemberDirectoryFilters): Array<{ key:
   if (filters.membership !== "all") {
     const labels: Record<Exclude<MembershipFilter, "all">, string> = {
       unlimited: "Unlimited",
-      pro: "Pro",
+      pro: "JT Members",
       free: "Free",
-      expired: "Expired Pro",
-      pending: "Pending Pro",
+      expired: "Expired membership",
+      pending: "Pending membership",
       expiring: "Expiring Pro",
     };
     chips.push({ key: "membership", label: `Plan: ${labels[filters.membership]}` });

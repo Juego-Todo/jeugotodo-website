@@ -165,6 +165,6 @@ export const orderStatusLabels: Record<OrderStatus, string> = {
 
 export const membershipTierLabels: Record<MembershipTier, string> = {
   free: "Fan Member",
-  pro: "Pro Member",
+  pro: "Juego Todo Member",
   elite: "Elite Member",
 };

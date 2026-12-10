@@ -116,7 +116,7 @@ export function LicenseApplicationPageShell({ presetKey }: { presetKey: LicenseP
             </p>
             <h1 className="font-display mt-3 text-3xl uppercase text-white">{preset.label}</h1>
             <p className="mt-3 text-sm leading-relaxed text-zinc-400">
-              {proError ?? "We couldn't verify your Pro Membership. Applications stay locked until status is confirmed."}
+              {proError ?? "We couldn't verify your Juego Todo Membership. Applications stay locked until status is confirmed."}
             </p>
             <button
               className="mt-6 inline-flex min-h-10 items-center rounded-lg border border-amber-300/30 px-4 text-xs font-semibold uppercase tracking-[0.12em] text-amber-50"

@@ -211,7 +211,7 @@ async function fetchProMembershipMap(): Promise<{
   try {
     const response = await adminFetch("/api/admin/pro");
     if (!response.ok) {
-      let message = "Unable to load Pro membership data.";
+      let message = "Unable to load Juego Todo Membership data.";
       try {
         const payload = (await response.json()) as { error?: string };
         if (payload.error) message = payload.error;
@@ -219,7 +219,7 @@ async function fetchProMembershipMap(): Promise<{
         // keep default message
       }
       if (response.status === 401 || response.status === 403) {
-        message = "Unable to load Pro membership data. Admin authentication failed.";
+        message = "Unable to load Juego Todo Membership data. Admin authentication failed.";
       }
       return { map, error: message };
     }
@@ -250,7 +250,7 @@ async function fetchProMembershipMap(): Promise<{
 
     return { map, error: null };
   } catch {
-    return { map, error: "Unable to load Pro membership data." };
+    return { map, error: "Unable to load Juego Todo Membership data." };
   }
 }
 

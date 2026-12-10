@@ -9,7 +9,7 @@ const STYLES: Record<ProBadgeVariant, string> = {
 };
 
 export function ProBadge({
-  label = "PRO",
+  label = "MEMBER",
   variant = "default",
   className = "",
 }: {

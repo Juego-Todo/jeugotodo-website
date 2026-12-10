@@ -56,7 +56,7 @@ export function useProMembership() {
         setMembership(null);
         setPlan("free");
         setResolved(false);
-        setError("Unable to verify Pro membership.");
+        setError("Unable to verify Juego Todo Membership.");
         return;
       }
       const payload = (await response.json()) as {
@@ -77,7 +77,7 @@ export function useProMembership() {
       setMembership(null);
       setPlan("free");
       setResolved(false);
-      setError("Unable to verify Pro membership.");
+      setError("Unable to verify Juego Todo Membership.");
     } finally {
       setLoading(false);
     }

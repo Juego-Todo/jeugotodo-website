@@ -87,7 +87,7 @@ function memberToForm(member: AdminMemberRecord): AdminUserUpdateInput {
 function planBadgeLabel(member: AdminMemberRecord) {
   if (memberHasUnlimitedPlan(member)) return "Unlimited";
   if (!member.proResolved) return "Unknown";
-  if (member.proEntitled) return "Pro";
+  if (member.proEntitled) return "Member";
   return "Free";
 }
 
@@ -741,7 +741,7 @@ export function AdminMemberDetailDrawer({
                           Juego Todo Membership
                         </p>
                         <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-                          Annual membership. Unlocks License Center access and Pro member benefits. Does not approve
+                          Annual membership. Unlocks License Center access and Juego Todo Membership benefits. Does not approve
                           licenses.
                         </p>
                       </div>
