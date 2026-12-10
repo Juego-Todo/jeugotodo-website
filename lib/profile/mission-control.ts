@@ -245,82 +245,38 @@ export function buildMissionItems(role: ProfileRoleModule, memberRecord: MemberR
           0,
           Math.ceil((new Date(barrioBrawlsEvent.target).getTime() - Date.now()) / (1000 * 60 * 60 * 24)),
         );
+        const medical = role.secondaryStats.find((s) => s.label === "Medical")?.value ?? "—";
+        const record = role.stats.find((s) => s.label.startsWith("Record"))?.value ?? "0-0-0";
+        const publicPage = role.quickLinks.find((link) => link.href?.startsWith("/latayanology/fighters/"));
         return [
         {
-          id: "fight",
-          label: "Next Fight",
+          id: "event",
+          label: "Next Event",
           headline: daysUntilEvent === 1 ? "1 Day" : `${daysUntilEvent} Days`,
           detail: `Barrio Brawls · ${barrioBrawlsEvent.dateLabel.split(",")[0]}`,
           actionLabel: "View Event",
           href: "/events/barrio-brawls",
           section: "fighter",
-          urgent: true,
         },
         {
-          id: "weight",
-          label: "Weight Check",
-          headline: "Tomorrow",
-          detail: "Welterweight · 170 lbs",
-          actionLabel: "Upload Medical",
-          section: "medical",
+          id: "record",
+          label: "Fight Record",
+          headline: record,
+          detail: publicPage ? "From Latayanology" : "No Latayanology record linked yet",
+          actionLabel: publicPage ? "Public Page" : "Find My Record",
+          href: publicPage?.href ?? "/latayanology",
         },
         {
           id: "medical",
           label: "Medical Clearance",
-          headline: role.secondaryStats.find((s) => s.label === "Medical")?.value ?? "Valid",
-          detail: "Expires in 94 days",
+          headline: medical,
+          detail: medical === "Valid" ? "On file" : "Upload a medical certificate",
           actionLabel: "View Status",
           section: "medical",
+          urgent: medical !== "Valid",
         },
       ];
       }
-    case "coach":
-      return [
-        {
-          id: "corner",
-          label: "Student Fighting Tonight",
-          headline: "1 Bout",
-          detail: "Regional Open · 8:00 PM",
-          actionLabel: "View Corner",
-          section: "coach-tools",
-          urgent: true,
-        },
-        {
-          id: "students",
-          label: "Active Students",
-          headline: role.stats[0]?.value ?? "48",
-          detail: "4 competing this week",
-          actionLabel: "Manage Students",
-          section: "coach-tools",
-        },
-        {
-          id: "seminar",
-          label: "Upcoming Seminar",
-          headline: "Saturday",
-          detail: "Striking intensive · Cebu",
-          actionLabel: "Register",
-          section: "calendar",
-        },
-      ];
-    case "grandmaster":
-      return [
-        {
-          id: "seminar",
-          label: "Next Seminar",
-          headline: "Saturday",
-          detail: "38 registered",
-          actionLabel: "View Roster",
-          section: "calendar",
-        },
-        {
-          id: "students",
-          label: "Students Certified",
-          headline: "48",
-          detail: "This quarter",
-          actionLabel: "View Lineage",
-          section: "achievements",
-        },
-      ];
     default:
       return role.careerSnapshot.slice(0, 3).map((item, index) => ({
         id: `mission-${index}`,

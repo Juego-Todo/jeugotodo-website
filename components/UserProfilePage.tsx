@@ -53,6 +53,7 @@ import {
 import type { LicenseApplication } from "@/data/license-applications";
 import { fetchLicenseApplicationByUserId, fetchPendingLicenseApplicationCount } from "@/lib/licenses/storage";
 import { buildProfileIdentity } from "@/lib/profile/identity";
+import { applyMemberFightRecord, type MemberFightRecord } from "@/lib/profile/fight-record";
 import {
   isProfileRoleKind,
   type ProfileRoleKind,
@@ -144,6 +145,29 @@ export function UserProfilePage() {
     }
 
     void fetchLicenseApplicationByUserId(user.id).then(setLicenseApplication);
+  }, [user]);
+
+  const [fightRecord, setFightRecord] = useState<{ userId: string; record: MemberFightRecord | null } | null>(null);
+
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+    let cancelled = false;
+    const userId = user.id;
+    void adminFetch("/api/member/fighter-record")
+      .then(async (response) => {
+        if (!response.ok) return null;
+        const payload = (await response.json().catch(() => ({}))) as { record?: MemberFightRecord | null };
+        return payload.record ?? null;
+      })
+      .catch(() => null)
+      .then((record) => {
+        if (!cancelled) setFightRecord({ userId, record });
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
   const adminAssignedTags = useMemo(
@@ -246,8 +270,15 @@ export function UserProfilePage() {
     if (!user) {
       return null;
     }
-    return buildProfileIdentity(user, userData);
-  }, [user, userData]);
+    const base = buildProfileIdentity(user, userData);
+    const record = fightRecord?.userId === user.id ? fightRecord.record : null;
+    if (!record) {
+      return base;
+    }
+    // A claimed Latayanology record makes this member a fighter with their real numbers.
+    const athlete = applyMemberFightRecord(base.athlete ?? buildProfileIdentity({ ...user, accountType: "athlete" }, userData).athlete!, record);
+    return { ...base, isFighter: true, athlete };
+  }, [user, userData, fightRecord]);
 
   const memberRecord = useMemo(() => {
     if (!user || !identity) {
