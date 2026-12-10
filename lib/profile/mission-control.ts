@@ -68,7 +68,7 @@ export const adminWorkspaceTabs: { id: WorkspaceTabId; label: string }[] = [
   { id: "calendar", label: "Calendar" },
   { id: "tickets", label: "Tickets" },
   { id: "shop", label: "Shop" },
-  { id: "members", label: "Members" },
+  { id: "members", label: "Users" },
   { id: "licenses", label: "Licenses" },
   { id: "latayanology", label: "Latayanology" },
   { id: "settings", label: "Settings" },
@@ -224,10 +224,10 @@ export function buildMissionItems(role: ProfileRoleModule, memberRecord: MemberR
         },
         {
           id: "members",
-          label: "Members",
+          label: "Users",
           headline: "Directory",
-          detail: "Search accounts and manage tags",
-          actionLabel: "Open Members",
+          detail: "Admins, staff, members, fighters, officials and fans",
+          actionLabel: "Open Users",
           href: "/profile?tab=members",
         },
         {

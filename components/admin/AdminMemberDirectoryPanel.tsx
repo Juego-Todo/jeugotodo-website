@@ -44,6 +44,11 @@ import {
 import {
   activeFilterChips,
   computeMemberStats,
+  countUserTypes,
+  memberUserType,
+  USER_TYPE_LABELS,
+  USER_TYPE_ORDER,
+  type UserType,
   defaultMemberFilters,
   defaultMemberSort,
   filterMembers,
@@ -354,25 +359,30 @@ function downloadMembersCsv(rows: AdminMemberRecord[], filename: string) {
   URL.revokeObjectURL(url);
 }
 
-function filtersForQuickView(view: QuickView): MemberDirectoryFilters {
-  switch (view) {
-    case "pro":
-      return { ...defaultMemberFilters, membership: "pro" };
-    case "unlimited":
-      return { ...defaultMemberFilters, membership: "unlimited" };
-    case "team":
-      return { ...defaultMemberFilters, account: "staff" };
-    case "fans":
-      return { ...defaultMemberFilters, account: "fan" };
-    case "fighters":
-      // Quick-view filter is applied in filterMembers via quickView === "fighters".
-      return defaultMemberFilters;
-    case "licensed":
-      return { ...defaultMemberFilters, credentials: "licensed" };
-    case "all":
-    default:
-      return defaultMemberFilters;
-  }
+function filtersForQuickView(_view: QuickView): MemberDirectoryFilters {
+  // User-type chips filter by type (see filterMembers); they reset the advanced filters.
+  return defaultMemberFilters;
+}
+
+const USER_TYPE_TONES: Record<UserType, string> = {
+  admin: "border-[#FFCF6A]/35 bg-[#FFCF6A]/10 text-[#FFCF6A]",
+  staff: "border-sky-400/30 bg-sky-400/10 text-sky-200",
+  member: "border-emerald-400/30 bg-emerald-400/10 text-emerald-200",
+  fighter: "border-[#FF1010]/40 bg-[#FF1010]/12 text-[#ffb4b4]",
+  official: "border-violet-400/30 bg-violet-400/10 text-violet-200",
+  fan: "border-white/10 bg-white/[0.04] text-zinc-400",
+};
+
+function UserTypeCell({ member }: { member: AdminMemberRecord }) {
+  const type = memberUserType(member);
+  return (
+    <span
+      className={`inline-flex whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[0.55rem] font-black uppercase tracking-[0.12em] ${USER_TYPE_TONES[type]}`}
+      title={USER_TYPE_LABELS[type].full}
+    >
+      {USER_TYPE_LABELS[type].short}
+    </span>
+  );
 }
 
 function useIsDesktopViewport(breakpointPx = 768): boolean | null {
@@ -703,7 +713,7 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
       })
       .catch((caught) => {
         if (requestId !== refreshRequestIdRef.current) return;
-        setError(caught instanceof Error ? caught.message : "Unable to load member directory.");
+        setError(caught instanceof Error ? caught.message : "Unable to load users.");
         setLoaded(true);
       });
   }, []);
@@ -933,38 +943,34 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
     setMenuUserId(null);
   }
 
-  const quickViews: Array<{ id: QuickView; label: string; count: number | null }> = [
-    { id: "all", label: "All Members", count: stats.total },
-    { id: "team", label: "Team", count: stats.team },
-    { id: "fans", label: "Fan Accounts", count: stats.fans },
-    { id: "fighters", label: "Fighters", count: stats.fighters },
-    { id: "pro", label: "JT Members", count: proLoadError ? null : stats.pro },
-    { id: "unlimited", label: "Unlimited", count: stats.unlimited },
-    { id: "licensed", label: "Licensed", count: stats.licensed },
+  const typeCounts = countUserTypes(members);
+  const quickViews: Array<{ id: QuickView; label: string; title: string; count: number }> = [
+    { id: "all", label: "All users", title: "Everyone with a login", count: members.length },
+    ...USER_TYPE_ORDER.map((type) => ({
+      id: type,
+      label: USER_TYPE_LABELS[type].plural,
+      title: USER_TYPE_LABELS[type].full,
+      count: typeCounts[type],
+    })),
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       {embedded ? null : (
         <AdminPortalHeader
-          description="Manage JuegoTodo members, memberships, roles and credentials."
+          description="Everyone with a Juego Todo login: admins, staff, members, fighters, officials and fans."
           tag="Administration"
-          title="Members"
+          title="Users"
         />
       )}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          {embedded ? (
-            <>
-              <p className="text-[0.62rem] font-black uppercase tracking-[0.2em] text-[#FF1010]">Members</p>
-              <h2 className="font-display mt-1 text-3xl uppercase text-white">Member Directory</h2>
-            </>
-          ) : null}
-          <p className="mt-1 text-sm text-zinc-400">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          {embedded ? <h2 className="font-display text-3xl uppercase leading-none text-white">Users</h2> : null}
+          <p className="text-sm text-zinc-400">
             {loaded
-              ? `${stats.total} members · ${stats.team} team · ${stats.fans} fans · ${stats.fighters} fighters`
-              : "Loading member community…"}
+              ? `${members.length} with a login · ${typeCounts.admin + typeCounts.staff} team · ${typeCounts.member + typeCounts.fighter + typeCounts.official} members · ${typeCounts.fan} fans`
+              : "Loading users…"}
           </p>
         </div>
 
@@ -976,11 +982,11 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
             type="button"
           >
             <Plus size={14} aria-hidden />
-            Add Member
+            Add User
             <ChevronDown size={14} aria-hidden />
           </button>
           {openPopover === "add" ? (
-            <PopoverShell title="Add member" onClose={() => setOpenPopover(null)} className="md:w-64">
+            <PopoverShell title="Add user" onClose={() => setOpenPopover(null)} className="md:w-64">
               <button
                 className="block w-full rounded-lg px-3 py-2.5 text-left text-sm text-zinc-200 transition hover:bg-white/5 disabled:opacity-50"
                 disabled={provisioning}
@@ -999,51 +1005,25 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
 
       <FighterRecordsNotice />
 
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        {(
-          [
-            { label: "Members", value: loaded ? stats.total : null, view: "all" as QuickView },
-            { label: "Team", value: loaded ? stats.team : null, view: "team" as QuickView },
-            { label: "Fan Accounts", value: loaded ? stats.fans : null, view: "fans" as QuickView },
-            {
-              label: "JT Members",
-              value: !loaded || proLoadError ? null : stats.pro,
-              view: "pro" as QuickView,
-            },
-          ] as const
-        ).map((card) => (
-          <button
-            className={`rounded-xl border px-3.5 py-3.5 text-left transition ${
-              quickView === card.view
-                ? "border-[#FF1010]/35 bg-[#FF1010]/10"
-                : "border-white/10 bg-white/[0.02] hover:border-white/20"
-            }`}
-            key={card.label}
-            onClick={() => applyQuickView(card.view)}
-            type="button"
-          >
-            <p className="text-[0.58rem] font-semibold uppercase tracking-[0.14em] text-zinc-500">{card.label}</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight text-white">
-              {card.value === null ? "—" : card.value}
-            </p>
-          </button>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="User types">
         {quickViews.map((view) => (
           <button
-            className={`rounded-full border px-2.5 py-1 text-[0.62rem] font-semibold uppercase tracking-[0.1em] transition ${
+            aria-selected={quickView === view.id}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.1em] transition ${
               quickView === view.id
                 ? "border-[#FF1010]/40 bg-[#FF1010]/12 text-[#ffb4b4]"
-                : "border-white/10 text-zinc-500 hover:border-white/20 hover:text-zinc-300"
+                : "border-white/10 text-zinc-400 hover:border-white/20 hover:text-zinc-200"
             }`}
             key={view.id}
             onClick={() => applyQuickView(view.id)}
+            role="tab"
+            title={view.title}
             type="button"
           >
             {view.label}
-            <span className="ml-1 text-zinc-600">{!loaded || view.count === null ? "—" : view.count}</span>
+            <span className={quickView === view.id ? "text-[#ffb4b4]/70" : "text-zinc-600"}>
+              {loaded ? view.count : "—"}
+            </span>
           </button>
         ))}
       </div>
@@ -1055,7 +1035,7 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
             <input
               className="w-full rounded-lg border border-transparent bg-transparent py-2 pl-9 pr-9 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-white/10"
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search members by name, email, username, city or member ID..."
+              placeholder="Search users by name, email, username, city or member ID..."
               ref={searchRef}
               spellCheck={false}
               value={search}
@@ -1315,7 +1295,7 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
         </div>
       ) : filteredMembers.length === 0 ? (
         <div className="rounded-xl border border-white/10 px-5 py-12 text-center">
-          <p className="text-lg font-semibold text-white">No members found</p>
+          <p className="text-lg font-semibold text-white">No users found</p>
           <p className="mt-1 text-sm text-zinc-500">Try adjusting your filters or search.</p>
           <button
             className="mt-4 rounded-lg border border-white/12 px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-zinc-300"
@@ -1327,9 +1307,9 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
         </div>
       ) : (
         <div className="rounded-xl border border-white/10 bg-white/[0.02] p-2 sm:p-3">
-          <div className="mb-2 px-1">
+          <div className="mb-1 px-1">
             <p className="text-sm text-zinc-500">
-              {filteredMembers.length} of {members.length} members
+              {filteredMembers.length} of {members.length} users
             </p>
           </div>
 
@@ -1342,7 +1322,7 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
           ) : !isDesktop ? (
           <div className="space-y-2">
             {filteredMembers.map((member) => (
-              <article className="rounded-xl border border-white/10 bg-black/30 p-3.5" key={member.userId}>
+              <article className="rounded-xl border border-white/10 bg-black/30 p-3" key={member.userId}>
                 <div className="flex items-start gap-3">
                   <button className="min-w-0 flex-1 text-left" onClick={() => openDrawer(member)} type="button">
                     <p className="font-medium text-white">
@@ -1355,6 +1335,7 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
                       {member.username !== "—" ? `@${member.username}` : "—"}
                     </p>
                     <div className="mt-2.5 flex flex-wrap gap-2">
+                      <UserTypeCell member={member} />
                       <MembershipCell member={member} />
                     </div>
                   </button>
@@ -1397,7 +1378,7 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
                       { label: "First Name", column: "firstName" },
                       { label: "Last Name", column: "lastName" },
                       { label: "Username", column: "username" },
-                      { label: "Account", column: "account" },
+                      { label: "User type", column: "account" },
                       { label: "Membership", column: "plan" },
                       { label: "Roles", column: "roles" },
                       { label: "Joined", column: "joined" },
@@ -1423,7 +1404,7 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
                     className="border-b border-white/5 transition hover:bg-white/[0.02]"
                     key={member.userId}
                   >
-                    <td className="px-2 py-3" onClick={(event) => event.stopPropagation()}>
+                    <td className="px-2 py-2" onClick={(event) => event.stopPropagation()}>
                       <input
                         aria-label={`Select ${memberDisplayName(member)}`}
                         checked={selectedUserIds.has(member.userId)}
@@ -1432,7 +1413,7 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
                         type="checkbox"
                       />
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-2">
                       <button
                         className="text-left font-medium text-white transition hover:text-[#FF1010]"
                         onClick={() => openDrawer(member)}
@@ -1441,7 +1422,7 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
                         {member.firstName !== "—" ? member.firstName : "—"}
                       </button>
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-2">
                       <button
                         className="text-left font-medium text-zinc-200 transition hover:text-white"
                         onClick={() => openDrawer(member)}
@@ -1450,7 +1431,7 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
                         {member.lastName !== "—" ? member.lastName : "—"}
                       </button>
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-2">
                       <button
                         className="text-left text-sm text-zinc-400 transition hover:text-zinc-200"
                         onClick={() => openDrawer(member)}
@@ -1459,13 +1440,13 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
                         {member.username !== "—" ? `@${member.username}` : "—"}
                       </button>
                     </td>
-                    <td className="px-3 py-3">
-                      <AccountCell member={member} />
+                    <td className="px-3 py-2">
+                      <UserTypeCell member={member} />
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-2">
                       <MembershipCell member={member} />
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-2">
                       <RolesCell member={member} />
                     </td>
                     <td className="px-3 py-3 text-xs text-zinc-500">{member.memberSince}</td>
@@ -1566,11 +1547,12 @@ function FighterRecordsNotice() {
   if (!summary || summary.withoutLogin === 0) return null;
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-zinc-300 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-[0.8rem] text-zinc-300 sm:flex-row sm:items-center sm:justify-between">
       <p>
-        <span className="font-semibold text-white">{summary.total} fighter records</span> on Latayanology.{" "}
-        {summary.withoutLogin} have no login yet, so they aren&apos;t listed here until they claim their profile
-        {summary.withEmail > 0 ? ` (${summary.withEmail} have an email ready for a claim invite)` : ""}.
+        <span className="font-semibold text-white">{`${summary.withoutLogin} of ${summary.total} fighter records`}</span>
+        {` on Latayanology have no login yet, so they aren't listed here until they claim their profile${
+          summary.withEmail > 0 ? ` (${summary.withEmail} have an email ready for a claim invite)` : ""
+        }.`}
       </p>
       <Link
         className="shrink-0 text-xs font-semibold uppercase tracking-[0.12em] text-[#FF1010] hover:text-[#ff4a4a]"

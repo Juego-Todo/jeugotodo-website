@@ -154,7 +154,7 @@ export function AdminOfficialsPanel() {
             <input
               className="mt-1.5 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-white outline-none ring-red-500/30 focus:ring-2"
               onChange={(event) => setForm((current) => ({ ...current, officialUserId: event.target.value }))}
-              placeholder="UUID from member directory"
+              placeholder="UUID from Users"
               required
               value={form.officialUserId}
             />

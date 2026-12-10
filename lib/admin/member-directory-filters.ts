@@ -18,7 +18,26 @@ export type AccountFilter = "all" | "fan" | "staff" | "admin";
 export type CredentialsFilter = "all" | "licensed" | "none" | "pending";
 export type RoleFilter = "all" | UserTypeTagId | "admin_role";
 export type JoinedFilter = "all" | "today" | "7d" | "30d" | "90d";
-export type QuickView = "all" | "team" | "fans" | "fighters" | "pro" | "unlimited" | "licensed";
+/** The six user types shown in the Users directory, most privileged first. */
+export type UserType = "admin" | "staff" | "official" | "fighter" | "member" | "fan";
+export type QuickView = "all" | UserType;
+
+export const USER_TYPE_ORDER: UserType[] = ["admin", "staff", "member", "fighter", "official", "fan"];
+
+export const USER_TYPE_LABELS: Record<UserType, { short: string; plural: string; full: string }> = {
+  admin: { short: "Admin", plural: "Admins", full: "Admin" },
+  staff: { short: "Staff", plural: "Staff", full: "Staff" },
+  member: { short: "Member", plural: "Members", full: "Member (Juego Todo Membership)" },
+  fighter: { short: "Member + Fighter", plural: "Fighters", full: "Member + Licensed Fighter" },
+  official: {
+    short: "Member + Official",
+    plural: "Officials",
+    full: "Member + Technical Official (referee, judge, coach, instructor…)",
+  },
+  fan: { short: "Fan", plural: "Fans", full: "Fan (free account)" },
+};
+
+const OFFICIAL_TAGS = new Set<UserTypeTagId>(["coach", "grandmaster", "referee", "judge", "adviser", "gym_owner"]);
 export type MemberSortColumn =
   | "firstName"
   | "lastName"
@@ -138,6 +157,21 @@ export function isStaffAccount(member: AdminMemberRecord) {
   return member.role === "admin" || member.tags.some((tag) => STAFF_TAGS.has(tag));
 }
 
+export function memberUserType(member: AdminMemberRecord): UserType {
+  if (isPlatformOwnerEmail(member.email) || member.role === "admin" || member.tags.includes("admin")) return "admin";
+  if (member.tags.some((tag) => tag === "staff" || tag === "grand_council_member")) return "staff";
+  if (member.tags.includes("fighter") || member.accountType === "athlete") return "fighter";
+  if (member.tags.some((tag) => OFFICIAL_TAGS.has(tag))) return "official";
+  if (hasActiveProAccess(member)) return "member";
+  return "fan";
+}
+
+export function countUserTypes(members: AdminMemberRecord[]): Record<UserType, number> {
+  const counts: Record<UserType, number> = { admin: 0, staff: 0, official: 0, fighter: 0, member: 0, fan: 0 };
+  for (const member of members) counts[memberUserType(member)] += 1;
+  return counts;
+}
+
 /** Owner, Admin, Staff, and Grand Council — the internal Team. */
 export function isTeamMember(member: AdminMemberRecord) {
   if (isPlatformOwnerEmail(member.email)) return true;
@@ -255,12 +289,7 @@ export function filterMembers(
   const now = new Date();
 
   return members.filter((member) => {
-    if (input.quickView === "pro" && !hasActiveProAccess(member)) return false;
-    if (input.quickView === "unlimited" && !memberHasUnlimitedPlan(member)) return false;
-    if (input.quickView === "team" && !isTeamMember(member)) return false;
-    if (input.quickView === "fans" && !isFanAccount(member)) return false;
-    if (input.quickView === "fighters" && !isFighterMember(member)) return false;
-    if (input.quickView === "licensed" && !isLicensed(member)) return false;
+    if (input.quickView !== "all" && memberUserType(member) !== input.quickView) return false;
 
     const { membership, account, credentials, role, joined } = input.filters;
 
@@ -400,7 +429,7 @@ export function sortMembers(members: AdminMemberRecord[], sort: MemberSort) {
         cmp = memberDisplayName(a).localeCompare(memberDisplayName(b));
         break;
       case "account":
-        cmp = accountSortKey(a).localeCompare(accountSortKey(b));
+        cmp = USER_TYPE_ORDER.indexOf(memberUserType(a)) - USER_TYPE_ORDER.indexOf(memberUserType(b));
         break;
       case "plan":
         cmp = planSortRank(a) - planSortRank(b);
