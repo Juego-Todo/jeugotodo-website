@@ -26,7 +26,16 @@ export async function allocateUniqueFighterSlug(
     }
 
     if (!data) {
-      return candidate;
+      // A fight-record page with this address belongs to someone else unless
+      // it is already linked to this user.
+      const { data: record } = await serviceClient
+        .from("fighters")
+        .select("user_id")
+        .eq("slug", candidate)
+        .maybeSingle();
+      if (!record || record.user_id === userId) {
+        return candidate;
+      }
     }
 
     candidate = `${base.slice(0, 70)}-${suffix}`;

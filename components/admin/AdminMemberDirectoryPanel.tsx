@@ -19,12 +19,14 @@ import {
 } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import {
   AdminMemberConfirmDialog,
   AdminMemberDetailDrawer,
   type MemberProfileMode,
 } from "@/components/admin/AdminMemberDetailDrawer";
 import { AdminPortalHeader } from "@/components/admin/AdminPortalShell";
+import { adminFetch } from "@/lib/auth/admin-fetch";
 import { MemberBadge, MemberBadgeList } from "@/components/admin/MemberBadge";
 import { leadershipStaffAccounts } from "@/data/leadership-staff-accounts";
 import { userTypeTags } from "@/data/user-type-tags";
@@ -995,6 +997,8 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
         </div>
       </div>
 
+      <FighterRecordsNotice />
+
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {(
           [
@@ -1522,6 +1526,58 @@ export function AdminMemberDirectoryPanel({ embedded = false }: { embedded?: boo
           refreshMembers();
         }}
       />
+    </div>
+  );
+}
+
+type FighterRecordSummary = { total: number; withoutLogin: number; withEmail: number };
+
+/**
+ * Imported fighters only become members once they claim their record, so the
+ * directory alone under-counts fighters. Show the record totals beside it.
+ */
+function FighterRecordsNotice() {
+  const [summary, setSummary] = useState<FighterRecordSummary | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void adminFetch("/api/admin/fighter-claim-invites?view=roster")
+      .then(async (response) => {
+        if (!response.ok) return;
+        const payload = (await response.json().catch(() => null)) as {
+          roster?: Array<{ claimedByUser?: boolean; claimStatus?: string; email?: string }>;
+        } | null;
+        const roster = payload?.roster ?? [];
+        const withoutLogin = roster.filter((row) => !row.claimedByUser && row.claimStatus !== "claimed");
+        if (!cancelled) {
+          setSummary({
+            total: roster.length,
+            withoutLogin: withoutLogin.length,
+            withEmail: withoutLogin.filter((row) => Boolean(row.email)).length,
+          });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!summary || summary.withoutLogin === 0) return null;
+
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-zinc-300 sm:flex-row sm:items-center sm:justify-between">
+      <p>
+        <span className="font-semibold text-white">{summary.total} fighter records</span> on Latayanology.{" "}
+        {summary.withoutLogin} have no login yet, so they aren&apos;t listed here until they claim their profile
+        {summary.withEmail > 0 ? ` (${summary.withEmail} have an email ready for a claim invite)` : ""}.
+      </p>
+      <Link
+        className="shrink-0 text-xs font-semibold uppercase tracking-[0.12em] text-[#FF1010] hover:text-[#ff4a4a]"
+        href="/profile?tab=latayanology"
+      >
+        Send claim emails
+      </Link>
     </div>
   );
 }

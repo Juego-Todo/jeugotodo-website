@@ -158,8 +158,20 @@ export async function PATCH(request: Request) {
         .eq("id", current.userId)
         .maybeSingle();
 
+      // Reuse the fight-record page when this person already has one, so the
+      // license and the record share one public fighter page.
+      let recordSlug = "";
+      if (!existingProfile?.fighter_slug?.trim()) {
+        const { data: linkedFighter } = await auth.serviceClient
+          .from("fighters")
+          .select("slug")
+          .eq("user_id", current.userId)
+          .limit(1)
+          .maybeSingle();
+        recordSlug = linkedFighter?.slug?.trim() ?? "";
+      }
       const preferredSlug =
-        existingProfile?.fighter_slug?.trim() || buildBaseFighterSlugFromLicense(updated);
+        existingProfile?.fighter_slug?.trim() || recordSlug || buildBaseFighterSlugFromLicense(updated);
       const uniqueSlug = await allocateUniqueFighterSlug(
         auth.serviceClient,
         preferredSlug,

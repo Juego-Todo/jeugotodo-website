@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { BreadcrumbJsonLd } from "@/components/BreadcrumbJsonLd";
 import { FighterProfileView } from "@/components/FighterProfileView";
 import { PageNavigation } from "@/components/PageNavigation";
 import { PrevNextNav } from "@/components/PrevNextNav";
 import { getLicensedEnrichedFightersServer, getLicensedFighterBySlugServer } from "@/lib/fighters/licensed";
+import { getPublicFighterBySlug } from "@/lib/fight-records/server";
 import { resolveBreadcrumbs } from "@/lib/navigation/breadcrumbs";
 import type { NavNeighbors } from "@/lib/navigation/prev-next";
 import { personJsonLd } from "@/lib/seo/json-ld";
@@ -45,6 +46,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function FighterPage({ params }: PageProps) {
   const { slug } = await params;
+
+  // One public page per fighter: when this fighter has a fight record, the
+  // Latayanology page (record + license) is the canonical one.
+  const record = await getPublicFighterBySlug(slug).catch(() => null);
+  if (record) {
+    redirect(`/latayanology/fighters/${encodeURIComponent(slug)}`);
+  }
   const fighter = await getLicensedFighterBySlugServer(slug);
 
   if (!fighter) {
